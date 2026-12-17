@@ -13,14 +13,14 @@ hero:
 features:
   - { icon: "🔌", title: "Conecta desde una pantalla de logos", details: "Elige tu motor; el host, puerto y usuario ya vienen rellenados. Entornos con protección, túneles SSH, proxies y secretos solo en el almacén de VS Code.", link: /es/guias/conexiones }
   - { icon: "▶️", title: "Un botón Ejecutar sobre cada sentencia", details: "Ejecutar, Explicar, Ejecutar todo, parámetros, historial con buscador y notebooks, en el lenguaje de cada motor.", link: /es/guias/editor-de-consultas }
-  - { icon: "🗂️", title: "Una rejilla hecha para explorar", details: "Ordena, filtra en las filas o en la base de datos, cambia anchos, oculta, panel de registro, copia como CSV/JSON/Markdown y Cargar más en todos los motores.", link: /es/guias/rejilla-de-resultados }
-  - { icon: "✏️", title: "Edita en el sitio, con seguridad", details: "Doble clic en una celda. Los cambios esperan como pendientes; revisa el SQL y aplícalos en una transacción, con detección de conflictos.", link: /es/guias/edicion-de-datos }
+  - { icon: "🗂️", title: "Una rejilla hecha para explorar", details: "Ordena, filtra en las filas o en la base de datos con operadores (>10, 10..20, null), cuenta filas, cambia anchos, oculta, panel de registro, copia como CSV/JSON/Markdown y Cargar más en todos los motores.", link: /es/guias/rejilla-de-resultados }
+  - { icon: "✏️", title: "Edita en el sitio, con seguridad", details: "Doble clic en una celda, también en tablas sin clave primaria (Oracle por ROWID). Los cambios esperan como pendientes; revisa el SQL y aplícalos en una transacción, con detección de conflictos.", link: /es/guias/edicion-de-datos }
   - { icon: "🛡️", title: "Seguro por defecto", details: "Políticas en capas donde gana la más estricta, un único punto de auditoría para toda escritura, producción de solo lectura, enmascarado de columnas.", link: /es/empresa/politicas }
   - { icon: "🌍", title: "Español e inglés", details: "Cambia el idioma dentro de la extensión y sigue la guía integrada que te lleva de la mano.", link: /es/guias/idioma-y-ajustes }
 ---
 
-::: warning Versión 1.2
-RizomaDB 1.2 se instala con el VSIX adjunto a cada release de GitHub. Hay cosas sin confirmar. La [lista de aceptación](/es/release/lista-de-aceptacion-v1) y la [comparación honesta](/es/mercado/comparacion-honesta) dicen exactamente qué está y qué no está verificado.
+::: warning Antes de depender de él
+RizomaDB está publicado en el Marketplace de VS Code, y cada release de GitHub trae además el VSIX. Hay cosas sin confirmar. La [lista de aceptación](/es/release/lista-de-aceptacion-v1) y la [comparación honesta](/es/mercado/comparacion-honesta) dicen exactamente qué está y qué no está verificado.
 
 **Los servicios en la nube no están confirmados.** RizomaDB solo se ha probado con motores locales y emuladores oficiales, nunca con una cuenta real en la nube (AWS, Google Cloud, MongoDB Atlas, PostgreSQL/MySQL gestionados). Pruébalo con un usuario de solo lectura o una base de datos desechable antes de depender de él: ver [Nube y servicios gestionados](/es/motores/#nube-y-servicios-gestionados-sin-confirmar).
 :::

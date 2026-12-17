@@ -7,7 +7,7 @@
 ## Autenticación y transporte
 usuario/contraseña en modo thin (no hace falta Oracle Client); wallet/Kerberos NO están implementados. Conecta con un **nombre de servicio** o, para bases antiguas, un **SID**; ambos se pueden rellenar desde una URL `jdbc:oracle:thin:` (mira [Conexiones](../guias/conexiones.md#pegar-una-url-jdbc)). TCPS (TLS), alias TNS y URL OCI NO se admiten. Probado con Oracle Free 23ai por nombre de servicio, SID y descriptor, y con Oracle 11g XE por SID. El modo «thick» con Oracle Client NO se admite.
 
-## Oracle anterior a 12.1: modo de compatibilidad
+## Oracle 11g y anteriores: modo de compatibilidad
 El modo Thin llega a Oracle Database 12.1 y posteriores. Cuando un servidor responde que es más antiguo (NJS-138), RizomaDB pasa solo a su **modo de compatibilidad**: un pequeño proceso Java (`rizoma-oracle-bridge.jar`, código propio de RizomaDB) que usa el driver JDBC Thin de Oracle `ojdbc8` 19.33, incluido en la extensión. No se descarga nada y no hay que cambiar la base de datos.
 
 - **Necesita Java 8 o posterior** en el equipo. RizomaDB usa `rizomadb.oracle.javaPath` si está definido; si no, `JAVA_HOME`; si no (macOS), `/usr/libexec/java_home`; y si no, `java` del `PATH`. Sin Java, la conexión falla con un mensaje que lo dice.

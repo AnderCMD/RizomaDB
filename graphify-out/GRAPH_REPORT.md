@@ -5,12 +5,12 @@
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 3872 nodes · 6330 edges · 288 communities (240 shown, 48 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 134 edges (avg confidence: 0.66)
+- 3872 nodes · 6543 edges · 280 communities (238 shown, 42 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 148 edges (avg confidence: 0.67)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6c196e5c`
+- Built from commit: `7030b4c8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,7 +22,7 @@
 - connect.ts
 - redis/src/index.ts
 - proxy.ts
-- ConnectionManager
+- activate
 - influxdb3/src/index.ts
 - firestore/src/index.ts
 - devDependencies
@@ -38,20 +38,20 @@
 - providers.ts
 - elasticsearch/src/index.ts
 - postgres/src/index.ts
-- trino/src/index.ts
 - Value
+- server.ts
 - connections.ts
 - catalog.ts
 - ai/src/index.ts
-- settings.ts
+- k
 - data-tools/package.json
 - SchemaCache
-- DriverError
+- conformance.ts
 - build-brand.mjs
 - soak.mjs
 - export.ts
 - duckdb/src/index.ts
-- extension.ts
+- environments.ts
 - import.test.ts
 - rizomadb.format.dataTypeCase
 - postgres/package.json
@@ -62,7 +62,7 @@
 - tools.test.ts
 - mongodb/package.json
 - cassandra/package.json
-- tokenizer.ts
+- tokenize
 - webview/er.ts
 - mysql/package.json
 - oracle/package.json
@@ -99,7 +99,7 @@
 - ai/package.json
 - backup.ts
 - package-platform.mjs
-- encryptedCatalog.ts
+- effectiveLanguage
 - extension/package.json
 - contributes
 - designer.ts
@@ -112,12 +112,12 @@
 - oracle/src/index.ts
 - tableQuery.ts
 - effective-policy.ts
-- importWizard.ts
+- lib.test.ts
 - resultsPanel.ts
-- Favorites
+- historyPanel.ts
 - site/package.json
 - compilerOptions
-- send
+- nosqlCommands.ts
 - devDependencies
 - rizomadb.environments
 - activation.test.ts
@@ -126,7 +126,7 @@
 - ai/tsconfig.json
 - core/tsconfig.json
 - data-tools/tsconfig.json
-- sql/src/format.ts
+- sql/src/index.ts
 - driver-api/tsconfig.json
 - cassandra/tsconfig.json
 - clickhouse/tsconfig.json
@@ -168,7 +168,7 @@
 - keywords
 - scripts
 - i18n.test.ts
-- onMessage
+- tableProperties
 - security.test.ts
 - Cursor
 - bench/run.mjs
@@ -180,7 +180,7 @@
 - rizomadb.query.pageSize
 - rizomadb.query.timeoutSeconds
 - rizomadb.table.openRows
-- lib.test.ts
+- extension.ts
 - AuditLog
 - rizomadb.connections.singleActive
 - config.mts
@@ -192,31 +192,31 @@
 - rizomadb.ai.model
 - untrustedWorkspaces
 - rizomadb.ai.redactLiterals
-- Admin
+- registerAdminCommands
 - rizomadb.audit.path
 - live.test.ts
 - MysqlConnection
 - rizomadb.editor.codeLens
-- v
+- menus
 - rizomadb.mcp.autoRegister
-- rizomadb.security.confirmDestructive
+- rizomadb.history.enabled
 - e2e/run.mjs
-- complete
+- SchemaIndex
 - rizomadb.explorer.groupByFamily
 - uiLanguage.test.ts
-- EditQueue
+- ConnectionLoss
 - esbuild.mjs
 - build-jdbc.mjs
-- persist
+- tokenizer.test.ts
 - rizomadb.oracle.javaPath
 - readOnlyUser.integration.test.mts
 - index.cjs
-- metrics.ts
+- pg
 - columnStats
 - rizomadb.audit.enabled
 - rizomadb.query.keysetPaging
 - comments.ts
-- MssqlConnection
+- @rizomadb/data-tools
 - @rizomadb/driver-mongodb
 - @rizomadb/driver-mssql
 - categories
@@ -227,15 +227,14 @@
 - @rizomadb/sql
 - zod
 - @rizomadb/ai
-- columnFilter.ts
-- @rizomadb/driver-cassandra
+- @rizomadb/driver-dynamodb
+- dependencies
 - @rizomadb/driver-clickhouse
 - check-vsix-size.mjs
 - wait-engines.mjs
 - prepare.mjs
-- dependencies
+- @rizomadb/driver-duckdb
 - smoke-vsix-duckdb.mjs
-- editing.test.ts
 - tidb.test.ts
 - @rizomadb/driver-elasticsearch
 - @rizomadb/driver-firestore
@@ -247,21 +246,14 @@
 - @rizomadb/driver-sqlite
 - take-screenshots.mjs
 - @rizomadb/driver-trino
-- renderBody
+- tr
 - properties
 - @rizomadb/schema-tools
 - mysql.test.ts
-- conformance.ts
-- DriverPlugin
 - rizomadb.edit.withoutPrimaryKey
 - rizomadb.editor.productionBand
-- load
-- clipboard.ts
-- @rizomadb/driver-neo4j
 - gen-reference.mjs
 - test-engines/src/index.ts
-- @rizomadb/driver-oracle
-- @rizomadb/network
 - Provider
 - rizomadb.edit.applyImmediately
 - mcpProvider.ts
@@ -272,16 +264,16 @@
 - rizomadb.audit.includeValues
 
 ## God Nodes (most connected - your core abstractions)
-1. `ConnectionManager` - 57 edges
-2. `activate()` - 46 edges
-3. `t()` - 36 edges
-4. `Value` - 25 edges
-5. `v()` - 24 edges
-6. `vscode` - 24 edges
-7. `openConnectionScreen()` - 23 edges
-8. `friendly()` - 23 edges
-9. `onMessage()` - 23 edges
-10. `envLabel()` - 22 edges
+1. `activate()` - 80 edges
+2. `t()` - 58 edges
+3. `ConnectionManager` - 57 edges
+4. `tr()` - 51 edges
+5. `v()` - 27 edges
+6. `k()` - 27 edges
+7. `openConnectionScreen()` - 27 edges
+8. `onMessage()` - 26 edges
+9. `el()` - 25 edges
+10. `iconButton()` - 25 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `saveSecrets()` --indirect_call--> `v()`  [INFERRED]
@@ -298,15 +290,15 @@
 ## Import Cycles
 - None detected.
 
-## Communities (288 total, 48 thin omitted)
+## Communities (280 total, 42 thin omitted)
 
 ### Community 0 - "main.ts"
-Cohesion: 0.03
-Nodes (78): actionRow, api, applyFilter(), body, btnApply, btnColumns, btnCopy, btnDelete (+70 more)
+Cohesion: 0.02
+Nodes (93): parsePasted(), actionRow, api, applyFilter(), body, btnApply, btnColumns, btnCopy (+85 more)
 
 ### Community 1 - "completion.ts"
-Cohesion: 0.13
-Nodes (16): CompletionItem, CompletionKind, CompletionResult, needsQuote(), quoteIfNeeded(), COMMON_KW, EXTRA_FN, EXTRA_KW (+8 more)
+Cohesion: 0.15
+Nodes (19): complete(), CompletionItem, CompletionKind, CompletionResult, lc(), needsQuote(), ord(), quoteIfNeeded() (+11 more)
 
 ### Community 2 - "diff.ts"
 Cohesion: 0.07
@@ -317,8 +309,8 @@ Cohesion: 0.05
 Nodes (42): Assessment, assessMongo(), DESTRUCTIVE, hasOut(), isEmpty(), READ_COLLECTION, READ_COMMANDS, READ_DB (+34 more)
 
 ### Community 4 - "connect.ts"
-Cohesion: 0.18
-Nodes (16): Conn, conns, EditInfo, el(), EngineInfo, engines, FAMILIES, Field (+8 more)
+Cohesion: 0.14
+Nodes (23): fromJdbc(), JDBC_DRIVERS, JdbcUrlError, parseJdbcUrl(), err(), v(), Conn, conns (+15 more)
 
 ### Community 5 - "redis/src/index.ts"
 Cohesion: 0.06
@@ -328,9 +320,9 @@ Nodes (32): asValue(), col(), mapError(), pairs(), RedisConnection, redisDriver,
 Cohesion: 0.06
 Nodes (48): checkHostKey(), createHmacless(), entriesFor(), fingerprint(), formatEntry(), glob(), HostKeyDecision, HostKeyEntry (+40 more)
 
-### Community 7 - "ConnectionManager"
-Cohesion: 0.12
-Nodes (10): activate(), ConnectionManager, takeProxy(), takeSsh(), loadModel(), openConnectionScreen(), engineOf(), Explorer (+2 more)
+### Community 7 - "activate"
+Cohesion: 0.10
+Nodes (18): activate(), cfg(), ConnectionManager, OpenTunnel, takeProxy(), takeSsh(), fieldText(), loadPolicy() (+10 more)
 
 ### Community 8 - "influxdb3/src/index.ts"
 Cohesion: 0.11
@@ -392,29 +384,29 @@ Nodes (21): assessConsole(), ConsoleRequest, ConsoleSyntaxError, parseConsole(),
 Cohesion: 0.08
 Nodes (18): base, port, kindOf(), mapError(), PgConnection, postgresDriver, run(), Runner (+10 more)
 
-### Community 23 - "trino/src/index.ts"
-Cohesion: 0.10
-Nodes (20): base(), Client, convert(), HttpError, kindOf(), makeClient(), mapError(), parseJson() (+12 more)
-
-### Community 24 - "Value"
+### Community 23 - "Value"
 Cohesion: 0.06
-Nodes (39): Value, cfg, port, assessCql(), stripCql(), CassandraConnection, cassandraDriver, jsonable() (+31 more)
+Nodes (37): Value, cfg, port, assessCql(), stripCql(), CassandraConnection, cassandraDriver, jsonable() (+29 more)
+
+### Community 24 - "server.ts"
+Cohesion: 0.10
+Nodes (22): main(), loaders, loadMcpConfig(), Mask, McpConfig, formatValue(), checkAgentQuery(), defaultRule() (+14 more)
 
 ### Community 25 - "connections.ts"
-Cohesion: 0.11
-Nodes (15): CatalogProfile, DriverRegistry, base, memento(), setup(), Memento, OpenTunnel, SshSettings (+7 more)
+Cohesion: 0.18
+Nodes (9): CatalogProfile, DriverRegistry, base, memento(), setup(), Memento, SshSettings, TunnelFactory (+1 more)
 
 ### Community 26 - "catalog.ts"
-Cohesion: 0.20
-Nodes (9): CatalogFile, CatalogResult, findSecrets(), loadCatalog(), readTextWithin(), FAIL_CLOSED, LoadedPolicy, loadPolicy() (+1 more)
+Cohesion: 0.21
+Nodes (8): CatalogFile, CatalogResult, findSecrets(), loadCatalog(), readTextWithin(), FAIL_CLOSED, LoadedPolicy, PolicySources
 
 ### Community 27 - "ai/src/index.ts"
 Cohesion: 0.11
 Nodes (22): fks, schema, servers, AiConfig, AiDeclinedError, AiDisabledError, Answer, extractSql() (+14 more)
 
-### Community 28 - "settings.ts"
-Cohesion: 0.17
-Nodes (20): k(), HostToSettings, Item, SettingsToHost, brandMark(), el(), fill(), Group (+12 more)
+### Community 28 - "k"
+Cohesion: 0.18
+Nodes (20): k(), HostToSettings, Item, showShortcuts(), brandMark(), el(), fill(), Group (+12 more)
 
 ### Community 29 - "data-tools/package.json"
 Cohesion: 0.07
@@ -422,7 +414,11 @@ Nodes (26): dependencies, @rizomadb/core, @rizomadb/driver-api, devDependencies,
 
 ### Community 30 - "SchemaCache"
 Cohesion: 0.11
-Nodes (14): DIALECT_OF, SCHEMAS, Parts, SchemaCache, Step, withTimeout(), Deps, registerAiCommands() (+6 more)
+Nodes (15): DIALECT_OF, SCHEMAS, Parts, SchemaCache, Step, withTimeout(), Deps, registerAiCommands() (+7 more)
+
+### Community 31 - "conformance.ts"
+Cohesion: 0.12
+Nodes (11): ConformanceOptions, ctx, engineUp(), reachable(), runConformance(), DriverError, DriverErrorKind, DriverPlugin (+3 more)
 
 ### Community 32 - "build-brand.mjs"
 Cohesion: 0.10
@@ -440,9 +436,9 @@ Nodes (18): csvCell(), decrypt(), ExportFormat, ExportOptions, exportResult(), h
 Cohesion: 0.14
 Nodes (13): convert(), DuckConnection, duckdbDriver, isReadOnlySafe(), kindOf(), mapError(), run(), SAFE_MAX (+5 more)
 
-### Community 36 - "extension.ts"
-Cohesion: 0.12
-Nodes (28): cfg(), makeRegistry(), BUILTIN_ENVIRONMENTS, CustomEnvironment, customEnvironmentPolicy(), customEnvironments(), envName(), Protection (+20 more)
+### Community 36 - "environments.ts"
+Cohesion: 0.36
+Nodes (6): BUILTIN_ENVIRONMENTS, CustomEnvironment, customEnvironmentPolicy(), customEnvironments(), Protection, RULED
 
 ### Community 37 - "import.test.ts"
 Cohesion: 0.13
@@ -465,16 +461,16 @@ Cohesion: 0.09
 Nodes (21): ioredis, dependencies, ioredis, @rizomadb/driver-api, devDependencies, fast-check, exports, ./meta (+13 more)
 
 ### Community 42 - "core/src/index.ts"
-Cohesion: 0.16
-Nodes (11): ConnectionProfile, Environment, parseProfile(), redactObject(), redactString(), expandVariables(), MemorySecretStore, resolveConfig() (+3 more)
+Cohesion: 0.21
+Nodes (10): ConnectionProfile, Environment, parseProfile(), redactObject(), redactString(), expandVariables(), MemorySecretStore, resolveConfig() (+2 more)
 
 ### Community 43 - "jdbcUrl.ts"
-Cohesion: 0.36
-Nodes (18): Authority, dec(), falsy(), finish(), JdbcConnection, label(), params(), parse() (+10 more)
+Cohesion: 0.28
+Nodes (19): Authority, dec(), cases, falsy(), finish(), JdbcConnection, label(), params() (+11 more)
 
 ### Community 44 - "tools.test.ts"
-Cohesion: 0.14
-Nodes (18): qualified(), backupSqlite(), applySync(), ApplySyncOptions, canon(), CompareOptions, DataDiff, diffTables() (+10 more)
+Cohesion: 0.16
+Nodes (17): backupSqlite(), applySync(), ApplySyncOptions, canon(), CompareOptions, DataDiff, diffTables(), literal() (+9 more)
 
 ### Community 45 - "mongodb/package.json"
 Cohesion: 0.09
@@ -484,9 +480,9 @@ Nodes (21): dependencies, mongodb, @rizomadb/driver-api, devDependencies, fast-c
 Cohesion: 0.10
 Nodes (20): cassandra-driver, dependencies, cassandra-driver, @rizomadb/driver-api, devDependencies, fast-check, exports, ./meta (+12 more)
 
-### Community 47 - "tokenizer.ts"
-Cohesion: 0.20
-Nodes (15): Diagnostic, isOnlyComments(), lineIsOnly(), splitScript(), Statement, statementAtOffset(), Dialect, isWordPart() (+7 more)
+### Community 47 - "tokenize"
+Cohesion: 0.27
+Nodes (12): diagnose(), Diagnostic, lc(), isOnlyComments(), lineIsOnly(), splitScript(), Statement, isWordPart() (+4 more)
 
 ### Community 48 - "webview/er.ts"
 Cohesion: 0.18
@@ -498,23 +494,23 @@ Nodes (20): dependencies, mysql2, @rizomadb/driver-api, devDependencies, pg, exp
 
 ### Community 50 - "oracle/package.json"
 Cohesion: 0.10
-Nodes (20): oracledb, dependencies, oracledb, @rizomadb/driver-api, devDependencies, @types/oracledb, exports, ./meta (+12 more)
+Nodes (20): dependencies, oracledb, @rizomadb/driver-api, devDependencies, @types/oracledb, exports, ./meta, oracledb (+12 more)
 
 ### Community 51 - "queryBuilder.ts"
 Cohesion: 0.15
-Nodes (14): BuilderColumn, BuilderError, BuilderInput, BuilderKind, buildSelect(), Condition, cols, engines (+6 more)
+Nodes (13): BuilderColumn, BuilderError, BuilderInput, BuilderKind, buildSelect(), Condition, cols, engines (+5 more)
 
 ### Community 52 - "webview/history.ts"
 Cohesion: 0.12
-Nodes (19): HostToHistory, api, chips, clear, conn, count, field, fill() (+11 more)
+Nodes (20): HostToHistory, envName(), api, chips, clear, conn, count, field (+12 more)
 
 ### Community 53 - "plan.ts"
-Cohesion: 0.27
-Nodes (7): el(), fmt(), isMsg(), isNode(), Msg, Node, render()
+Cohesion: 0.21
+Nodes (8): table, el(), fmt(), isMsg(), isNode(), Msg, Node, render()
 
 ### Community 54 - "logoSvg.ts"
-Cohesion: 0.26
-Nodes (13): EngineLogo, LogoShape, esc(), hasGradient(), logoDataUri(), logoSvg(), node(), adaptHex() (+5 more)
+Cohesion: 0.24
+Nodes (14): EngineLogo, LogoShape, esc(), hasGradient(), logoDataUri(), logoSvg(), node(), adaptHex() (+6 more)
 
 ### Community 55 - "dynamodb/package.json"
 Cohesion: 0.11
@@ -541,8 +537,8 @@ Cohesion: 0.11
 Nodes (18): dependencies, @rizomadb/driver-api, devDependencies, fast-check, exports, ./meta, fast-check, @rizomadb/driver-api (+10 more)
 
 ### Community 61 - "mssql/src/index.ts"
-Cohesion: 0.16
-Nodes (15): ColumnMetaData, isReadOnlySafe(), Item, kindOf(), mapError(), mssqlDriver, normalize(), param() (+7 more)
+Cohesion: 0.12
+Nodes (16): ColumnMetaData, isReadOnlySafe(), Item, kindOf(), mapError(), MssqlConnection, mssqlDriver, normalize() (+8 more)
 
 ### Community 62 - "neo4j/package.json"
 Cohesion: 0.11
@@ -557,7 +553,7 @@ Cohesion: 0.11
 Nodes (18): dependencies, @rizomadb/driver-api, @rizomadb/sql, devDependencies, @rizomadb/test-engines, @rizomadb/driver-api, @rizomadb/sql, @rizomadb/test-engines (+10 more)
 
 ### Community 65 - "ui.ts"
-Cohesion: 0.11
+Cohesion: 0.09
 Nodes (26): HostToGuide, esc(), iconBtn(), iconSvg(), api, done, go(), ic() (+18 more)
 
 ### Community 66 - "duckdb/package.json"
@@ -570,11 +566,11 @@ Nodes (11): Cell, decode(), HydraConnection, HydraError, kindOf(), makeClient(),
 
 ### Community 68 - "types.ts"
 Cohesion: 0.11
-Nodes (18): Capabilities, ColumnDef, ColumnInfo, DriverContext, EditTargetRef, EngineFamily, ForeignKey, IndexInfo (+10 more)
+Nodes (17): Capabilities, ColumnDef, ColumnInfo, DriverContext, EditTargetRef, EngineFamily, ForeignKey, IndexInfo (+9 more)
 
 ### Community 69 - "explorer.ts"
-Cohesion: 0.11
-Nodes (22): ConnectForm, ConnectToHost, HostToConnect, short, Engine, EngineFamily, ENGINES, FAMILY_ORDER (+14 more)
+Cohesion: 0.10
+Nodes (20): ConnectForm, ConnectToHost, HostToConnect, short, Engine, EngineFamily, ENGINES, FAMILY_ORDER (+12 more)
 
 ### Community 70 - "mssql/package.json"
 Cohesion: 0.11
@@ -589,8 +585,8 @@ Cohesion: 0.12
 Nodes (16): dependencies, ssh2, devDependencies, @types/ssh2, license, main, name, scripts (+8 more)
 
 ### Community 73 - "statements.ts"
-Cohesion: 0.13
-Nodes (24): commandAt(), cypherStatementAt(), isQueryLanguage(), QUERY_LANGUAGES, onlyComments(), SplitOptions, splitStatements(), Statement (+16 more)
+Cohesion: 0.21
+Nodes (17): onlyComments(), SplitOptions, splitStatements(), Statement, statementAt(), texts(), blockRanges(), cache (+9 more)
 
 ### Community 74 - "driver-api/package.json"
 Cohesion: 0.12
@@ -617,8 +613,8 @@ Cohesion: 0.14
 Nodes (11): ATTRS, gil(), logos, oracle, out, parse(), req, si (+3 more)
 
 ### Community 80 - "PendingEdits"
-Cohesion: 0.15
-Nodes (5): Change, PendingEdits, same(), rows, target
+Cohesion: 0.12
+Nodes (11): Change, EditTarget, port, Row, defaultEffectivePolicy, Op, PendingEdits, PendingState (+3 more)
 
 ### Community 81 - "ai/package.json"
 Cohesion: 0.14
@@ -632,21 +628,21 @@ Nodes (11): BackupEngine, backupSpec(), findTool(), mongoConfig(), mysqlDefaults
 Cohesion: 0.18
 Nodes (11): bindingsDir, ext, nativeSource(), nodeApiDir, out, require, root, run() (+3 more)
 
-### Community 84 - "encryptedCatalog.ts"
-Cohesion: 0.17
-Nodes (12): KDF, key(), seal(), SealedCatalogError, profiles, unseal(), buildExport(), ImportResult (+4 more)
+### Community 84 - "effectiveLanguage"
+Cohesion: 0.20
+Nodes (15): effectiveLanguage(), buildExport(), ImportResult, parseImport(), SettingSpec, specs, validSetting(), SettingsToHost (+7 more)
 
 ### Community 85 - "extension/package.json"
 Cohesion: 0.12
 Nodes (15): bugs, url, description, displayName, engines, vscode, homepage, icon (+7 more)
 
 ### Community 86 - "contributes"
-Cohesion: 0.12
-Nodes (17): contributes, commands, grammars, keybindings, languages, mcpServerDefinitionProviders, menus, notebooks (+9 more)
+Cohesion: 0.15
+Nodes (13): contributes, commands, grammars, keybindings, languages, mcpServerDefinitionProviders, notebooks, views (+5 more)
 
 ### Community 87 - "designer.ts"
-Cohesion: 0.23
-Nodes (15): DesignerToHost, DesignTable, HostToDesigner, cell(), check(), collect(), colRow(), csv() (+7 more)
+Cohesion: 0.30
+Nodes (12): DesignTable, HostToDesigner, cell(), check(), collect(), colRow(), csv(), el() (+4 more)
 
 ### Community 88 - "hydradb.test.ts"
 Cohesion: 0.19
@@ -661,8 +657,8 @@ Cohesion: 0.22
 Nodes (13): sig(), explain(), num(), parseMysqlPlan(), parsePostgresPlan(), parseSqlitePlan(), parseTreePlan(), PgNode (+5 more)
 
 ### Community 91 - "editing.ts"
-Cohesion: 0.14
-Nodes (17): applyChanges(), ApplyOptions, ApplyResult, chooseRowKey(), EditError, EditTarget, exactlyComparable(), generate() (+9 more)
+Cohesion: 0.09
+Nodes (20): applyChanges(), ApplyOptions, ApplyResult, chooseRowKey(), EditError, EditQueue, exactlyComparable(), generate() (+12 more)
 
 ### Community 92 - "parse.ts"
 Cohesion: 0.27
@@ -677,24 +673,24 @@ Cohesion: 0.06
 Nodes (42): bindOf(), connectString(), connectThin(), fetchTypeHandler(), introspection(), isQuery(), isReadOnlySafe(), kindOf() (+34 more)
 
 ### Community 95 - "tableQuery.ts"
-Cohesion: 0.07
-Nodes (47): chPort, esPort, mongoPort, neoPort, page(), profile(), run(), sig() (+39 more)
+Cohesion: 0.06
+Nodes (53): COLLATOR, ColumnFilter, compare(), matchesColumnFilter(), parseColumnFilter(), chPort, esPort, mongoPort (+45 more)
 
 ### Community 96 - "effective-policy.ts"
-Cohesion: 0.14
-Nodes (22): m(), setup(), builtInPolicy, decideEffective(), EffectiveDecision, EnvRule, featureEnabled(), inter() (+14 more)
+Cohesion: 0.13
+Nodes (21): m(), setup(), builtInPolicy, EffectiveDecision, EnvRule, featureEnabled(), inter(), mergePolicies() (+13 more)
 
-### Community 97 - "importWizard.ts"
-Cohesion: 0.21
-Nodes (14): DBEAVER_DRIVERS, dec(), ImportedConnection, parseConnectionUri(), parseDBeaver(), parseMyCnf(), parsePgpass(), parseSqlTools() (+6 more)
+### Community 97 - "lib.test.ts"
+Cohesion: 0.15
+Nodes (22): DBEAVER_DRIVERS, dec(), ImportedConnection, parseConnectionUri(), parseDBeaver(), parseMyCnf(), parsePgpass(), parseSqlTools() (+14 more)
 
 ### Community 98 - "resultsPanel.ts"
 Cohesion: 0.18
 Nodes (9): Shape, Cell, Col, HostToWebview, WebviewToHost, EXT, ResultsLocation, ResultsPanel (+1 more)
 
-### Community 99 - "Favorites"
-Cohesion: 0.27
-Nodes (3): Favorite, Favorites, entry
+### Community 99 - "historyPanel.ts"
+Cohesion: 0.15
+Nodes (7): HistoryToHost, Favorite, Favorites, entry, History, HistoryEntry, openHistoryScreen()
 
 ### Community 100 - "site/package.json"
 Cohesion: 0.17
@@ -704,9 +700,9 @@ Nodes (11): devDependencies, vitepress, name, private, scripts, build, dev, prev
 Cohesion: 0.17
 Nodes (11): compilerOptions, declaration, module, moduleResolution, noImplicitOverride, noUncheckedIndexedAccess, skipLibCheck, strict (+3 more)
 
-### Community 102 - "send"
-Cohesion: 0.21
-Nodes (17): announce(), beginEdit(), cellMenu(), csvCell(), deleteSelected(), filterInDb(), formatMenu(), postMessage() (+9 more)
+### Community 102 - "nosqlCommands.ts"
+Cohesion: 0.16
+Nodes (18): commandAt(), cypherStatementAt(), isQueryLanguage(), QUERY_LANGUAGES, AnalysisLabels, analysisMarkdown(), analyzeDocuments(), EN (+10 more)
 
 ### Community 103 - "devDependencies"
 Cohesion: 0.18
@@ -736,9 +732,9 @@ Nodes (9): compilerOptions, outDir, rootDir, exclude, extends, include, src, src
 Cohesion: 0.20
 Nodes (9): compilerOptions, outDir, rootDir, exclude, extends, include, src, src/**/*.test.ts (+1 more)
 
-### Community 111 - "sql/src/format.ts"
-Cohesion: 0.25
-Nodes (6): FORMAT_DEFAULTS, FormatOptions, formatSql(), indent(), LANG, LetterCase
+### Community 111 - "sql/src/index.ts"
+Cohesion: 0.20
+Nodes (8): FORMAT_DEFAULTS, FormatOptions, formatSql(), indent(), LANG, LetterCase, Clause, TableRef
 
 ### Community 112 - "driver-api/tsconfig.json"
 Cohesion: 0.20
@@ -789,8 +785,8 @@ Cohesion: 0.20
 Nodes (9): compilerOptions, outDir, rootDir, exclude, extends, include, src, src/**/*.test.ts (+1 more)
 
 ### Community 124 - ".execute"
-Cohesion: 0.13
-Nodes (11): run(), run(), lc(), SQL_DIALECTS, tableProperties, guardConnection(), Connection, Transaction (+3 more)
+Cohesion: 0.19
+Nodes (7): run(), guardConnection(), Connection, Transaction, freshDb(), freshSchema(), exec()
 
 ### Community 125 - "mysql/tsconfig.json"
 Cohesion: 0.20
@@ -849,8 +845,8 @@ Cohesion: 0.25
 Nodes (5): D, GenColumn, generateRows(), GenOptions, rng()
 
 ### Community 140 - "scope.ts"
-Cohesion: 0.49
-Nodes (9): analyzeContext(), CLAUSE_KW, collectRefs(), isIdent(), lower(), selectListNames(), sigOf(), STOP_AFTER_TABLE (+1 more)
+Cohesion: 0.44
+Nodes (10): analyzeContext(), CLAUSE_KW, collectRefs(), isIdent(), lower(), selectListNames(), sigOf(), STOP_AFTER_TABLE (+2 more)
 
 ### Community 141 - "rizomadb.language"
 Cohesion: 0.25
@@ -861,8 +857,8 @@ Cohesion: 0.25
 Nodes (8): rizomadb.results.location, default, description, enum, type, beside, bottom, full
 
 ### Community 143 - "ExecuteRequest"
-Cohesion: 0.18
-Nodes (7): ExecuteRequest, ResultEvent, collect(), ConnectionLoss, makeClient(), makeClient(), makeClient()
+Cohesion: 0.50
+Nodes (4): ExecuteRequest, makeClient(), makeClient(), makeClient()
 
 ### Community 144 - "rizomadb.format.indentStyle"
 Cohesion: 0.22
@@ -892,9 +888,9 @@ Nodes (9): keywords, client, database, mysql, postgres, query, redis, sql (+1 mo
 Cohesion: 0.33
 Nodes (6): scripts, build, package, test, test:e2e, typecheck
 
-### Community 153 - "onMessage"
-Cohesion: 0.16
-Nodes (16): bigText(), buildFilterBar(), chipNode(), dtable(), fmtNum(), growSql(), kindLabel(), onMessage() (+8 more)
+### Community 153 - "tableProperties"
+Cohesion: 0.53
+Nodes (3): lc(), SQL_DIALECTS, tableProperties
 
 ### Community 156 - "bench/run.mjs"
 Cohesion: 0.33
@@ -932,9 +928,9 @@ Nodes (5): rizomadb.query.timeoutSeconds, default, markdownDescription, minimum,
 Cohesion: 0.40
 Nodes (5): rizomadb.table.openRows, default, markdownDescription, minimum, type
 
-### Community 165 - "lib.test.ts"
-Cohesion: 0.08
-Nodes (22): formatValue(), History, HistoryEntry, AnalysisLabels, analyzeDocuments(), EN, FieldStat, pipelinePrefix() (+14 more)
+### Community 165 - "extension.ts"
+Cohesion: 0.09
+Nodes (18): makeRegistry(), KDF, key(), seal(), SealedCatalogError, profiles, unseal(), formatValue() (+10 more)
 
 ### Community 166 - "AuditLog"
 Cohesion: 0.27
@@ -980,6 +976,10 @@ Nodes (4): capabilities, untrustedWorkspaces, description, supported
 Cohesion: 0.50
 Nodes (4): rizomadb.ai.redactLiterals, default, markdownDescription, type
 
+### Community 177 - "registerAdminCommands"
+Cohesion: 0.30
+Nodes (3): registerAdminCommands(), Admin, asTable()
+
 ### Community 178 - "rizomadb.audit.path"
 Cohesion: 0.50
 Nodes (4): rizomadb.audit.path, default, markdownDescription, type
@@ -992,21 +992,21 @@ Nodes (3): mapError(), MysqlConnection, run()
 Cohesion: 0.50
 Nodes (4): rizomadb.editor.codeLens, default, markdownDescription, type
 
-### Community 182 - "v"
-Cohesion: 0.24
-Nodes (7): fromJdbc(), cases, JDBC_DRIVERS, JdbcUrlError, parseJdbcUrl(), err(), v()
+### Community 182 - "menus"
+Cohesion: 0.50
+Nodes (4): menus, editor/title, view/item/context, view/title
 
 ### Community 183 - "rizomadb.mcp.autoRegister"
 Cohesion: 0.50
 Nodes (4): rizomadb.mcp.autoRegister, default, markdownDescription, type
 
-### Community 184 - "rizomadb.security.confirmDestructive"
+### Community 184 - "rizomadb.history.enabled"
 Cohesion: 0.50
-Nodes (4): rizomadb.security.confirmDestructive, default, markdownDescription, type
+Nodes (4): rizomadb.history.enabled, default, markdownDescription, type
 
-### Community 186 - "complete"
-Cohesion: 0.24
-Nodes (9): complete(), lc(), ord(), resolve(), starts(), diagnose(), lc(), lc() (+1 more)
+### Community 186 - "SchemaIndex"
+Cohesion: 0.31
+Nodes (4): lc(), SchemaColumn, SchemaIndex, SchemaTable
 
 ### Community 187 - "rizomadb.explorer.groupByFamily"
 Cohesion: 0.50
@@ -1016,21 +1016,17 @@ Nodes (4): rizomadb.explorer.groupByFamily, default, description, type
 Cohesion: 0.25
 Nodes (6): cache, classes, meta, OJDBC, out, root
 
-### Community 192 - "persist"
-Cohesion: 0.25
-Nodes (8): layout(), persist(), resetView(), schedule(), setCompact(), setState(), sig(), startResize()
+### Community 192 - "tokenizer.test.ts"
+Cohesion: 0.50
+Nodes (3): alphabet, dialects, sqlish
 
 ### Community 193 - "rizomadb.oracle.javaPath"
 Cohesion: 0.40
 Nodes (5): rizomadb.oracle.javaPath, default, markdownDescription, scope, type
 
 ### Community 194 - "readOnlyUser.integration.test.mts"
-Cohesion: 0.13
-Nodes (20): bq(), dq(), hasControl(), Case, cases, chPort, myPort, pgPort (+12 more)
-
-### Community 196 - "metrics.ts"
-Cohesion: 0.25
-Nodes (4): cards, Def, Msg, series
+Cohesion: 0.14
+Nodes (19): bq(), dq(), hasControl(), Case, cases, chPort, myPort, pgPort (+11 more)
 
 ### Community 198 - "rizomadb.audit.enabled"
 Cohesion: 0.50
@@ -1052,21 +1048,13 @@ Nodes (3): galleryBanner, color, theme
 Cohesion: 0.67
 Nodes (3): repository, type, url
 
-### Community 212 - "columnFilter.ts"
-Cohesion: 0.43
-Nodes (5): COLLATOR, ColumnFilter, compare(), matchesColumnFilter(), parseColumnFilter()
-
-### Community 248 - "dependencies"
+### Community 213 - "dependencies"
 Cohesion: 0.22
-Nodes (9): dependencies, pg, @rizomadb/data-tools, @rizomadb/driver-duckdb, @rizomadb/driver-dynamodb, pg, @rizomadb/data-tools, @rizomadb/driver-duckdb (+1 more)
+Nodes (9): dependencies, @rizomadb/driver-cassandra, @rizomadb/driver-neo4j, @rizomadb/driver-oracle, @rizomadb/network, @rizomadb/driver-oracle, @rizomadb/driver-cassandra, @rizomadb/driver-neo4j (+1 more)
 
 ### Community 249 - "smoke-vsix-duckdb.mjs"
 Cohesion: 0.33
 Nodes (4): dir, timer, [vsix, expect = "ok"], worker
-
-### Community 250 - "editing.test.ts"
-Cohesion: 0.33
-Nodes (5): Engine, engines, run(), setup(), wanted
 
 ### Community 251 - "tidb.test.ts"
 Cohesion: 0.36
@@ -1076,21 +1064,17 @@ Nodes (5): isReadOnlyStatement(), READ_START, stripSql(), base, port
 Cohesion: 0.33
 Nodes (5): base, head, run(), server, shot()
 
-### Community 262 - "renderBody"
-Cohesion: 0.20
-Nodes (25): autosize(), columnsMenu(), findAll(), goTo(), headerMenu(), headTop(), hideColumn(), isNumeric() (+17 more)
+### Community 262 - "tr"
+Cohesion: 0.13
+Nodes (55): tr(), announce(), autosize(), beginEdit(), bigText(), cellMenu(), chipNode(), columnsMenu() (+47 more)
 
 ### Community 263 - "properties"
 Cohesion: 0.12
-Nodes (16): properties, title, configuration, rizomadb.connections.idleMinutes, rizomadb.editor.highlightStatement, rizomadb.history.enabled, default, markdownDescription (+8 more)
+Nodes (16): properties, title, configuration, rizomadb.connections.idleMinutes, rizomadb.editor.highlightStatement, rizomadb.security.confirmDestructive, default, markdownDescription (+8 more)
 
 ### Community 265 - "mysql.test.ts"
 Cohesion: 0.40
 Nodes (3): mysqlDriver, base, port
-
-### Community 266 - "conformance.ts"
-Cohesion: 0.47
-Nodes (5): ConformanceOptions, ctx, engineUp(), reachable(), runConformance()
 
 ### Community 268 - "rizomadb.edit.withoutPrimaryKey"
 Cohesion: 0.50
@@ -1101,8 +1085,8 @@ Cohesion: 0.50
 Nodes (4): rizomadb.editor.productionBand, default, markdownDescription, type
 
 ### Community 273 - "gen-reference.mjs"
-Cohesion: 0.19
-Nodes (12): analysisMarkdown(), check, commands(), en, es, L, matrix(), md() (+4 more)
+Cohesion: 0.21
+Nodes (11): check, commands(), en, es, L, matrix(), md(), outputs (+3 more)
 
 ### Community 274 - "test-engines/src/index.ts"
 Cohesion: 0.22
@@ -1117,8 +1101,8 @@ Cohesion: 0.38
 Nodes (5): Api, envReferences(), registerMcpProvider(), registerMcpServerDefinitionProvider(), StdioDefinition
 
 ### Community 322 - "t"
-Cohesion: 0.11
-Nodes (32): GuideToHost, HistoryToHost, bundle, BUNDLE_OF, effectiveLanguage(), format(), initI18n(), t() (+24 more)
+Cohesion: 0.09
+Nodes (38): DesignerToHost, GuideToHost, bundle, BUNDLE_OF, format(), initI18n(), t(), UI_LANGUAGES (+30 more)
 
 ### Community 337 - "rizomadb.security.prodReadOnlyByDefault"
 Cohesion: 0.50
@@ -1129,24 +1113,24 @@ Cohesion: 0.50
 Nodes (4): rizomadb.audit.includeValues, default, markdownDescription, type
 
 ## Knowledge Gaps
-- **1427 isolated node(s):** `common`, `name`, `displayName`, `description`, `version` (+1422 more)
+- **1426 isolated node(s):** `here`, `base`, `vscode`, `assert`, `common` (+1421 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **48 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **42 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Value` connect `Value` to `export.ts`, `hydradb/src/index.ts`, `types.ts`, `lib.test.ts`, `mongodb/src/index.ts`, `redis/src/index.ts`, `influxdb3/src/index.ts`, `tools.test.ts`, `ExecuteRequest`, `PendingEdits`, `neo4j/src/index.ts`, `mssql/src/index.ts`, `oracle/src/index.ts`, `tableQuery.ts`?**
-  _High betweenness centrality (0.147) - this node is a cross-community bridge._
+- **Why does `Value` connect `Value` to `export.ts`, `hydradb/src/index.ts`, `types.ts`, `extension.ts`, `mongodb/src/index.ts`, `redis/src/index.ts`, `influxdb3/src/index.ts`, `tools.test.ts`, `ExecuteRequest`, `PendingEdits`, `neo4j/src/index.ts`, `server.ts`, `mssql/src/index.ts`, `oracle/src/index.ts`, `tableQuery.ts`?**
+  _High betweenness centrality (0.165) - this node is a cross-community bridge._
+- **Why does `k()` connect `k` to `completion.ts`, `mongodb/src/index.ts`, `connect.ts`, `nosqlCommands.ts`, `activate`, `tr`, `firestore/src/index.ts`, `core/src/index.ts`, `jdbcUrl.ts`, `influxdb3/src/index.ts`, `dynamodb/src/index.ts`, `webview/er.ts`, `elasticsearch/src/index.ts`, `designer.ts`, `catalog.ts`, `tableQuery.ts`?**
+  _High betweenness centrality (0.132) - this node is a cross-community bridge._
 - **Why does `keywords` connect `keywords` to `mongodb/src/index.ts`, `extension/package.json`?**
-  _High betweenness centrality (0.113) - this node is a cross-community bridge._
-- **Why does `mongodb` connect `mongodb/src/index.ts` to `keywords`?**
-  _High betweenness centrality (0.112) - this node is a cross-community bridge._
-- **What connects `common`, `name`, `displayName` to the rest of the system?**
-  _1427 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
+- **What connects `here`, `base`, `vscode` to the rest of the system?**
+  _1426 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `main.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.025 - nodes in this community are weakly interconnected._
-- **Should `completion.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.023195876288659795 - nodes in this community are weakly interconnected._
 - **Should `diff.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.07497565725413827 - nodes in this community are weakly interconnected._
+- **Should `mongodb/src/index.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.05427905427905428 - nodes in this community are weakly interconnected._

@@ -26,7 +26,7 @@
 
 **A connection I was using shows as disconnected.** Opening another connection closes it while `rizomadb.connections.singleActive` is on (the default), and `rizomadb.connections.idleMinutes`, when you set it above `0`, closes it after that many minutes without use. Either way it reconnects when you run something.
 
-**Oracle older than 12.1 (11g, "NJS-138").** RizomaDB switches by itself to its compatibility mode, which uses the Oracle JDBC driver that comes with the extension: nothing to install except Java 8 or later. If it says that no Java runtime was found, install one (any vendor) or point `rizomadb.oracle.javaPath` at its `java` executable. If the compatibility process ends unexpectedly, the message carries Java's last error line. Details: [Oracle](../engines/oracle.md#oracle-older-than-121-compatibility-mode).
+**Oracle older than 12.1 (11g, "NJS-138").** RizomaDB switches by itself to its compatibility mode, which uses the Oracle JDBC driver that comes with the extension: nothing to install except Java 8 or later. If it says that no Java runtime was found, install one (any vendor) or point `rizomadb.oracle.javaPath` at its `java` executable. If the compatibility process ends unexpectedly, the message carries Java's last error line. Details: [Oracle](../engines/oracle.md#oracle-11g-and-older-compatibility-mode).
 
 **A screen says "Could not register service worker" or stays blank.** This is a VS Code problem, not an extension one: close every VS Code window and open it again. If it repeats, quit VS Code and delete its `Service Worker` cache folder (on macOS, `~/Library/Application Support/Code/Service Worker`).
 

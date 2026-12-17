@@ -13,14 +13,14 @@ hero:
 features:
   - { icon: "🔌", title: "Connect from a screen of logos", details: "Pick your engine; host, port and user are already filled in. Environments with protection, SSH tunnels, proxies, secrets only in VS Code's secret storage.", link: /en/guides/connections }
   - { icon: "▶️", title: "A Run button above every statement", details: "Run, Explain, Run all, parameters, a searchable history and notebooks, in each engine's own language.", link: /en/guides/query-editor }
-  - { icon: "🗂️", title: "A results grid made for exploring", details: "Sort, filter in the rows or in the database, resize, hide, record panel, copy as CSV/JSON/Markdown, and Load more on every engine.", link: /en/guides/results-grid }
-  - { icon: "✏️", title: "Edit in place, safely", details: "Double-click a cell. Changes wait as pending; review the SQL and apply them in one transaction, with conflict detection.", link: /en/guides/editing-data }
+  - { icon: "🗂️", title: "A results grid made for exploring", details: "Sort, filter in the rows or in the database with operators (>10, 10..20, null), count rows, resize, hide, record panel, copy as CSV/JSON/Markdown, and Load more on every engine.", link: /en/guides/results-grid }
+  - { icon: "✏️", title: "Edit in place, safely", details: "Double-click a cell, also in tables without a primary key (Oracle by ROWID). Changes wait as pending; review the SQL and apply them in one transaction, with conflict detection.", link: /en/guides/editing-data }
   - { icon: "🛡️", title: "Safe by default", details: "Layered policies where the strictest wins, one audit point for every write, read-only production, column masking.", link: /en/enterprise/policy }
   - { icon: "🌍", title: "English and Spanish", details: "Switch the language inside the extension, and follow the built-in guide that takes you by the hand.", link: /en/guides/language-and-settings }
 ---
 
-::: warning Version 1.2
-RizomaDB 1.2 is installed from the VSIX attached to each GitHub release. Some things are not confirmed. The [honest comparison](/en/market/honest-comparison) and the [acceptance checklist](/en/release/v1-checklist) say exactly what is and is not verified.
+::: warning Before you rely on it
+RizomaDB is published on the VS Code Marketplace, and each GitHub release also carries the VSIX. Some things are not confirmed. The [honest comparison](/en/market/honest-comparison) and the [acceptance checklist](/en/release/v1-checklist) say exactly what is and is not verified.
 
 **Cloud services are not confirmed.** RizomaDB has only been tested against local engines and official emulators, never against a real cloud account (AWS, Google Cloud, MongoDB Atlas, managed PostgreSQL/MySQL). Test with a read-only user or a throwaway database before relying on it: see [Cloud and managed services](/en/engines/#cloud-and-managed-services-not-confirmed).
 :::

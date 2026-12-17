@@ -9,7 +9,7 @@
 
 English · [Español](CONTRIBUTING.es.md)
 
-1. `pnpm install`. Start the engines you need for tests: `docker compose -f test/compose/docker-compose.yml up -d <engine>`.
+1. `pnpm install`. You also need a JDK 9 or later (`javac` on `PATH` or `JAVA_HOME`): the Oracle driver package compiles its Java bridge. Start the engines you need for tests: `docker compose -f test/compose/docker-compose.yml up -d <engine>`.
 2. `pnpm lint && pnpm build && pnpm typecheck && pnpm test` must pass. Engine suites skip when their engine is down locally and fail in CI. For the extension also run `pnpm --filter rizomadb-client test:e2e` (a real VS Code).
 3. Branches: run lint, typecheck and tests locally, then push straight to **`dev`** (no pull request or required check there; CI still runs on the push, and a pull request into `dev` also works); `dev` is promoted to **`main`** with a pull request (the *Promote dev to main* workflow opens it). See [docs/ci-cd.md](docs/ci-cd.md).
 4. Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`…). No telemetry, no secrets outside SecretStorage, no `TODO` in finished code.

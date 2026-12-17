@@ -9,7 +9,7 @@
 
 [English](CONTRIBUTING.md) · Español
 
-1. `pnpm install`. Levanta los motores que necesites para las pruebas: `docker compose -f test/compose/docker-compose.yml up -d <motor>`.
+1. `pnpm install`. También hace falta un JDK 9 o posterior (`javac` en el `PATH` o en `JAVA_HOME`): el paquete del driver de Oracle compila su puente Java. Levanta los motores que necesites para las pruebas: `docker compose -f test/compose/docker-compose.yml up -d <motor>`.
 2. `pnpm lint && pnpm build && pnpm typecheck && pnpm test` debe pasar. Las suites de motores se omiten cuando su motor está apagado en local y fallan en el CI. Para la extensión ejecuta también `pnpm --filter rizomadb-client test:e2e` (un VS Code real).
 3. Ramas: ejecuta lint, tipos y pruebas en local y haz push directo a **`dev`** (allí no se exige pull request ni comprobación; la CI se ejecuta igualmente con el push, y un pull request hacia `dev` también sirve); `dev` se promueve a **`main`** con un pull request (lo abre el workflow *Promote dev to main*). Mira [docs/es/ci-cd.md](docs/es/ci-cd.md).
 4. Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`…). Sin telemetría, sin secretos fuera de SecretStorage, sin `TODO` en el código terminado.
