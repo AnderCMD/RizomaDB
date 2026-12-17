@@ -13,11 +13,24 @@ const cache = join(root, ".cache", `ojdbc8-${OJDBC.version}.jar`);
 const out = join(root, "dist", "jdbc");
 const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
 
+/** Maven Central answers 429 when several CI jobs fetch at once: wait (Retry-After when it says) and try again. */
+async function download(from, tries = 6) {
+  for (let n = 1; ; n++) {
+    let res;
+    try { res = await fetch(from); } catch (e) { if (n >= tries) throw e; res = undefined; }
+    if (res?.ok) return Buffer.from(await res.arrayBuffer());
+    const retry = !res || res.status === 429 || res.status >= 500;
+    if (!retry || n >= tries) throw new Error(`Could not download ${from}: ${res ? `HTTP ${res.status}` : "no answer"}`);
+    const after = Number(res?.headers.get("retry-after"));
+    const wait = Math.min(Number.isFinite(after) && after > 0 ? after * 1000 : 2000 * 2 ** (n - 1), 60_000);
+    console.warn(`oracle jdbc: ${res ? `HTTP ${res.status}` : "no answer"} from Maven Central, trying again in ${Math.round(wait / 1000)} s`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+
 if (!existsSync(cache) || sha(cache) !== OJDBC.sha256) {
   mkdirSync(dirname(cache), { recursive: true });
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not download ${url}: HTTP ${res.status}`);
-  writeFileSync(cache, Buffer.from(await res.arrayBuffer()));
+  writeFileSync(cache, await download(url));
   if (sha(cache) !== OJDBC.sha256) { rmSync(cache); throw new Error(`ojdbc8 ${OJDBC.version} does not match its pinned SHA-256`); }
 }
 mkdirSync(out, { recursive: true });

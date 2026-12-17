@@ -135,7 +135,9 @@ export function columnCondition(driver: string, col: string, nativeType: string,
   if (f.op === "contains" || f.op === "notContains" || f.op === "like" || f.op === "notLike") {
     const raw = f.value, pattern = f.op === "contains" || f.op === "notContains";
     // The typed text is literal; only a pattern's % is a wildcard. Every engine here takes \ as the escape character.
-    const special = pattern ? /[\\_%]/g : /[\\_]/g, needs = special.test(raw);
+    // SQL Server's LIKE also reads [ as the start of a character range ([a-c]), so it is escaped there too.
+    const chars = String.raw`\\_` + (pattern ? "%" : "") + (driver === "mssql" ? String.raw`\[` : "");
+    const special = new RegExp(`[${chars}]`, "g"), needs = new RegExp(`[${chars}]`).test(raw);
     const escaped = needs ? raw.replace(special, "\\$&") : raw;
     const pat = lit(pattern ? `%${escaped}%` : escaped), esc = needs && driver !== "clickhouse" ? ` ESCAPE ${lit("\\")}` : "";
     const match = ((): string => {

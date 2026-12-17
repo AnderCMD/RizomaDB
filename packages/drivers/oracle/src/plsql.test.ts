@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
 import { collect, type Connection, type ResultEvent } from "@rizomadb/driver-api";
 import { engineUp } from "@rizomadb/driver-api/conformance";
-import { compiledUnit, oracleDriver, outputText } from "./index.js";
+import { codeStart, compiledUnit, isQuery, isReadOnlySafe, oracleDriver, outputText, withoutBlockComments } from "./index.js";
 import { jdbcAvailable } from "./jdbc.js";
 
 describe("PL/SQL helpers", () => {
@@ -12,6 +12,26 @@ describe("PL/SQL helpers", () => {
     expect(compiledUnit("create type t as object (a number)")).toEqual({ name: "T", type: "TYPE" });
     expect(compiledUnit("create table t (a number)")).toBeUndefined();
     expect(compiledUnit("select 1 from dual")).toBeUndefined();
+  });
+  it("reads past leading comments in linear time", () => {
+    expect(isQuery("/* a */ -- b\n  select 1 from dual")).toBe(true);
+    expect(isQuery("with x as (select 1 a from dual) select * from x")).toBe(true);
+    expect(isQuery("/* open select 1 from dual")).toBe(false);
+    expect(isQuery("-- no line break select")).toBe(false);
+    expect(isQuery("update t set a = 1")).toBe(false);
+    expect(codeStart("-- only a comment", false)).toBe(17);
+    expect(compiledUnit("/* header */\n-- note\ncreate procedure p as begin null; end;")).toEqual({ name: "P", type: "PROCEDURE" });
+    expect(compiledUnit("/* open create procedure p")).toBeUndefined();
+    expect(withoutBlockComments("a/* x */b/* open")).toBe("a b/* open");
+    expect(isReadOnlySafe("/* c */ select 1 from dual")).toBe(true);
+    expect(isReadOnlySafe("select 1 from dual /* x */; delete from t")).toBe(false);
+    // These took seconds to minutes with the previous regular expressions (exponential backtracking).
+    const t0 = performance.now();
+    expect(isQuery(`${"/* note */\n".repeat(5000)}update t set a = 1`)).toBe(false);
+    expect(isQuery(`/*${"*//*".repeat(5000)}x`)).toBe(false);
+    expect(compiledUnit(`/*${" /*".repeat(20000)}`)).toBeUndefined();
+    expect(isReadOnlySafe(`select 1 ${"/*/*".repeat(20000)}`)).toBe(true);
+    expect(performance.now() - t0).toBeLessThan(1000);
   });
   it("says how many lines of output were left out", () => {
     expect(outputText("a\nb\n", 2)).toBe("a\nb");

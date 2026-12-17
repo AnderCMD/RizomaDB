@@ -33,11 +33,36 @@ const INTROSPECTION_TIMEOUT_MS = 30_000, BANNER_TIMEOUT_MS = 10_000;
 
 const WRITE_RE = /\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|begin|declare|call|exec|execute|lock|commit|rollback|savepoint|rename|comment|purge|flashback|audit)\b/i;
 export function isReadOnlySafe(sql: string): boolean {
-  const s = sql.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/'(?:[^']|'')*'/g, "''");
+  const s = withoutBlockComments(sql.replace(/--[^\n]*/g, " ")).replace(/'(?:[^']|'')*'/g, "''");
   return /^\s*(select|with|explain)\b/i.test(s) && !WRITE_RE.test(s) && !/\bfor\s+update\b/i.test(s);
 }
 
-export const isQuery = (sql: string) => /^\s*(\/\*[\s\S]*?\*\/\s*|--[^\n]*\n\s*)*(select|with)\b/i.test(sql);
+/**
+ * Where the code of a statement starts, past leading spaces and comments: a scan, not a regular expression, because a
+ * pattern of repeated optional comments backtracks exponentially on text such as many comments before an UPDATE.
+ * -1 when a block comment is left open, or (with lineEnd) a line comment has no line break after it.
+ */
+export function codeStart(sql: string, lineEnd = true): number {
+  let i = 0;
+  for (;;) {
+    while (i < sql.length && /\s/.test(sql[i]!)) i++;
+    if (sql.startsWith("/*", i)) { const e = sql.indexOf("*/", i + 2); if (e < 0) return -1; i = e + 2; }
+    else if (sql.startsWith("--", i)) { const e = sql.indexOf("\n", i + 2); if (e < 0) return lineEnd ? -1 : sql.length; i = e + 1; }
+    else return i;
+  }
+}
+/** The text with every closed block comment replaced by a space, in one pass (an open one is left as written). */
+export function withoutBlockComments(sql: string): string {
+  let out = "", i = 0;
+  for (;;) {
+    const b = sql.indexOf("/*", i);
+    const e = b < 0 ? -1 : sql.indexOf("*/", b + 2);
+    if (e < 0) return out + sql.slice(i);
+    out += `${sql.slice(i, b)} `; i = e + 2;
+  }
+}
+
+export const isQuery = (sql: string) => { const i = codeStart(sql); return i >= 0 && /^(select|with)\b/i.test(sql.slice(i)); };
 
 /** NUMBER arrives as text so 64-bit and decimal values never pass through a JS double. */
 // NUMBER as text keeps every digit. LOBs come as their content, not as stream objects the grid cannot show or edit.
@@ -103,7 +128,9 @@ const UNIT_RE = new RegExp(String.raw`^create\s+(?:or\s+replace\s+)?(?:(?:non)?e
 const identOf = (s: string) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
 /** The stored unit a CREATE statement compiles, if it is one (procedure, function, package, trigger, type). */
 export function compiledUnit(sql: string): { schema?: string; name: string; type: string } | undefined {
-  const s = sql.replace(/^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/, "");
+  const i = codeStart(sql, false);
+  if (i < 0) return undefined;
+  const s = sql.slice(i);
   const m = UNIT_RE.exec(s);
   if (!m) return undefined;
   const type = m[1]!.toUpperCase().replace(/\s+/g, " ");

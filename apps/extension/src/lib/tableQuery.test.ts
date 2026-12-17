@@ -73,6 +73,9 @@ describe("filtering a query in the database", () => {
     expect(columnCondition("postgres", '"n"', "text", "a_b")).toBe(`CAST("n" AS TEXT) ILIKE '%a\\_b%' ESCAPE '\\'`);
     expect(columnCondition("postgres", '"n"', "text", "a_b%")).toBe(`CAST("n" AS TEXT) ILIKE 'a\\_b%' ESCAPE '\\'`);
     expect(columnCondition("mssql", "[n]", "nvarchar", "x")).toBe("CAST([n] AS NVARCHAR(MAX)) LIKE N'%x%'");
+    // In SQL Server [ starts a character range in LIKE: typed text keeps it literal.
+    expect(columnCondition("mssql", "[n]", "nvarchar", "a[1]")).toBe("CAST([n] AS NVARCHAR(MAX)) LIKE N'%a\\[1]%' ESCAPE N'\\'");
+    expect(columnCondition("postgres", '"n"', "text", "a[1]")).toBe(`CAST("n" AS TEXT) ILIKE '%a[1]%'`);
     expect(() => columnCondition("mongodb", "n", "", "x")).toThrow(FilterError);
   });
 });
