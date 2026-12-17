@@ -3,16 +3,16 @@
 # Editing data
 
 ## What can be edited
-A result is editable when it comes from **opening a table** that RizomaDB can identify rows of:
+A result is editable when it comes from **opening a table**, or from a query of the form `SELECT * FROM [schema.]table [WHERE …] [ORDER BY …]`, of a table that RizomaDB can identify rows of:
 
 | Engine | Rows are identified by |
 |---|---|
 | SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, DuckDB | the primary key |
 | MongoDB | the document `_id` |
 
-**Tables without a primary key** (SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and Oracle) are editable too, unless you turn off `rizomadb.edit.withoutPrimaryKey`. Rows are identified by a unique index whose columns are all `NOT NULL` when the table has one; otherwise by the values of their columns, leaving out those that do not compare exactly (floating-point, date/time, binary, JSON, XML and large objects). Every statement must change exactly one row: if it would change two identical rows, or the engine does not say how many changed, the whole batch is rolled back and nothing is changed. Add a primary key to edit duplicate rows.
+**Tables without a primary key** (SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and Oracle) are editable too, unless you turn off `rizomadb.edit.withoutPrimaryKey`. Rows are identified by a unique index whose columns are all `NOT NULL` when the table has one; on **Oracle**, otherwise by their **ROWID** (a hidden column you can show from the columns button), which also edits duplicate rows and LOB columns; on the other engines, otherwise by the values of their columns, leaving out those that do not compare exactly (floating-point, date/time, binary, JSON, XML and large objects). Every statement must change exactly one row: if it would change two identical rows, or the engine does not say how many changed, the whole batch is rolled back and nothing is changed. Add a primary key to edit duplicate rows (Oracle does not need one: the ROWID tells them apart).
 
-Views, custom queries, edited query lines, masked columns and read-only connections are **not** editable; when you try, the grid tells you why. Every other engine, including Redis and Valkey keys, is read-only in the grid (Redis has its own commands for deleting, renaming and expiring keys).
+Views, other queries (joins, chosen columns, grouping), masked columns and read-only connections are **not** editable; when you try, the grid tells you why. Every other engine, including Redis and Valkey keys, is read-only in the grid (Redis has its own commands for deleting, renaming and expiring keys).
 
 ## How
 1. **Double-click** a cell (or select it and press **Enter** or **F2**, or use the pencil button). A box opens with the value.

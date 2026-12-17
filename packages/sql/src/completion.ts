@@ -107,3 +107,12 @@ export function complete(sql: string, offset: number, schema: SchemaIndex, diale
   for (const i of items) if (!uniq.has(`${i.kind}:${i.label}`)) uniq.set(`${i.kind}:${i.label}`, i);
   return { items: [...uniq.values()].sort((a, b) => (a.sortText < b.sortText ? -1 : a.sortText > b.sortText ? 1 : 0)), replaceStart: ctx.replaceStart, replaceEnd: ctx.replaceEnd, context: ctx };
 }
+
+/** Schemas the completion at `offset` needs: the qualifier being typed (SCHEMA.) and those of the tables in scope. */
+export function schemasNeeded(sql: string, offset: number, dialect: Dialect = "ansi"): string[] {
+  const ctx = analyzeContext(sql, offset, dialect);
+  const out = new Set<string>();
+  if (ctx.qualifier) out.add(ctx.qualifier);
+  for (const t of ctx.tables) if (t.schema) out.add(t.schema);
+  return [...out];
+}

@@ -12,7 +12,7 @@
 - Passwords, tokens and keys go to VS Code's **secret storage**. A shared catalog never contains them: each person types their own.
 
 ### Environments and protection
-Every connection has an environment. `prod` is read-only by default and `staging` asks before every write. Choose **New environment…** in the form to create your own: give it a name (lowercase letters, digits and dashes) and a protection:
+Every connection has an environment: **Dev**, **QA**, **Staging** or **Production** (stored as `dev`, `qa`, `staging` and `prod`, the names policy files use). Production is the only one that is read-only by default, and you can switch each Production connection to editable and back with the lock button; Staging asks before every write. Choose **New environment…** in the form to create your own: give it a name (lowercase letters, digits and dashes) and a protection:
 
 | Protection | Effect |
 |---|---|
@@ -48,7 +48,9 @@ The same reader is used by **RizomaDB: Import Connections From Other Tools…** 
 In **Saved connections**, press the pencil on a card. The same form opens filled in, with the password and the tunnel or proxy settings; use the eye button next to a password to show or hide it. **Save changes** keeps the connection's id, tags and read-only choice. If the connection is open it is closed so the next connect uses the new values. Press **Test connection** first if you want to check the changes: a failed test never touches the saved connection. Connections that come from a shared catalog cannot be edited here.
 
 ## Read-only and editable
-The lock button on a saved connection (or **RizomaDB: Toggle Read-Only**) switches it between read-only and editable. Connections in `prod` start read-only; switching one to editable asks you to confirm, and every write on it still asks for confirmation. A policy (team, project or user file, or an environment set to "Block writes") that forbids writes cannot be overridden this way: the lock explains that a policy blocks it. The setting *Production is read-only by default* turns the starting state off for all `prod` connections.
+The lock button on a saved connection (or **RizomaDB: Toggle Read-Only**) switches it between read-only and editable. Production connections start read-only; switching one to editable asks you to confirm, and every write on it still asks for confirmation. A policy (team, project or user file, or an environment set to "Block writes") that forbids writes cannot be overridden this way: the lock explains that a policy blocks it. The setting *Production is read-only by default* turns the starting state off for all `prod` connections.
+
+An editor bound to a Production connection has a **red band** down its left edge, and the connection shows in red in the status bar; the results of a Production connection have a red band along the top. Turn the editor band and the red status off with `rizomadb.editor.productionBand`.
 
 ## Saved connections
 The second tab of the same screen lists the connections you have. Each card shows the engine's logo, the environment, whether it is read-only or shared, the target (`host:port`) and its **database**, and whether it is connected. A **● Active** badge marks the one in use. The buttons connect or disconnect, open a new query, toggle read-only and delete.
@@ -62,7 +64,7 @@ The second tab of the same screen lists the connections you have. Each card show
 ## Several connections: which one is used
 Nothing connects when VS Code starts: a connection opens the first time you expand it, run a query or press **Connect**, and it can close again on its own when it is idle (see *Connected, connecting, disconnected*). The connection **in use** is the one bound to the query editor you are looking at; with no editor bound it is the last one you ran something on. A new editor asks which connection to use when you first run a query.
 
-To change it, click the connection name in the status bar (bottom left) or run **RizomaDB: Select Connection for This Editor**. The list marks the one in use, the ones already connected and the read-only ones. With a query editor open the choice applies to that editor, so two editors can use two different Oracle databases at once. If a server does not answer, the attempt is abandoned after 45 seconds instead of staying "connecting".
+To change it, click the connection name in the status bar (bottom left) or run **RizomaDB: Select Connection for This Editor**. The list marks the one in use, the ones already connected and the read-only ones. With a query editor open the choice applies to that editor, so two editors can use two different Oracle databases (with `rizomadb.connections.singleActive` on, switching between them reconnects). If a server does not answer, the attempt is abandoned after 45 seconds instead of staying "connecting".
 
 ## Connected, connecting, disconnected
 A connection is **disconnected** until you use it, **connecting…** while the server answers, and **connected** afterwards. You see the state in three places: the connections tree, the status bar (a plug when connected, a spinner while connecting, a broken plug when disconnected, with the number of open connections in the tooltip) and the connection picker.
@@ -70,7 +72,8 @@ A connection is **disconnected** until you use it, **connecting…** while the s
 - **Connect** and **Disconnect** are buttons on the row of a connection and in its context menu. **RizomaDB: Disconnect All** (command palette) closes every open connection.
 - Disconnecting a connection also collapses it in the tree, so redrawing the tree does not open it again.
 - Several connections can be open at the same time: opening an Oracle one does not close a MongoDB one.
-- **Idle connections close by themselves.** A connection nobody has used for `rizomadb.connections.idleMinutes` minutes (30 by default, `0` to never close) is closed and a notification says so, with a **Reconnect** button. It is never closed while a statement is running, and it reconnects the next time you run something.
+- **One connection open at a time.** With `rizomadb.connections.singleActive` (on by default), opening a connection closes the others; one that is running a statement stays open until it ends. A closed connection reconnects the next time you use it.
+- **Idle connections stay open.** Set `rizomadb.connections.idleMinutes` to close a connection nobody has used for that many minutes (`0`, the default, never closes it); a notification then says so, with a **Reconnect** button. It is never closed while a statement is running. Oracle sessions also send a keep-alive probe every 2 minutes, so a firewall does not drop them while idle.
 
 ## Databases with thousands of tables
 A tree node lists the first 2,000 tables and ends with an "…and N more" row. To reach any table, run **Open Table Data** from the command palette: it asks for a connection (and schema), then lets you type to narrow the list. In a schema with more than 1,500 tables, SQL completion knows the table names but not their columns, so it does not read the whole catalogue.

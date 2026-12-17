@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { DriverError, type Connection, type DriverPlugin, type Transaction } from "@rizomadb/driver-api";
 import type { Request, Response, WireError } from "./protocol.js";
 
+// Oracle's compatibility mode finds its jars next to this bundle.
+if (!process.env.RIZOMADB_ORACLE_JDBC_DIR && typeof __dirname === "string") process.env.RIZOMADB_ORACLE_JDBC_DIR = join(__dirname, "jdbc");
+
 // Drivers load on first use, so a worker only pays for the engine it actually talks to.
 const drivers: Record<string, () => Promise<DriverPlugin>> = {
   sqlite: async () => (await import("@rizomadb/driver-sqlite")).sqliteDriver,
@@ -74,6 +77,8 @@ process.on("message", async (m: Request) => {
       else if (m.method === "begin") { const tx = await (t as Connection).begin!(); const id = seq++; targets.set(id, tx); result = id; }
       else if (m.method === "commit") { await (t as Transaction).commit(); targets.delete(m.target); }
       else if (m.method === "rollback") { await (t as Transaction).rollback(); targets.delete(m.target); }
+      // Synonyms exist in Oracle only: other engines have none to list.
+      else if (m.method === "synonyms" && !(t as Connection).introspect().synonyms) result = [];
       else result = await (((t as Connection).introspect()) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[m.method]!(...m.args);
       send({ id: m.id, ok: true, result });
     }

@@ -175,4 +175,6 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | xtend | 4.0.2 | MIT |
 | zod | 4.6.7 | MIT |
 
+Incluido fuera de npm: el driver JDBC Thin de Oracle `ojdbc8` 19.33.0.0 (`dist/jdbc/ojdbc8.jar`, usado solo para conectar con Oracle Database anterior a 12.1), bajo los Oracle Free Use Terms and Conditions, distribuido sin modificar junto con el texto de su licencia (`dist/jdbc/ojdbc8-LICENSE.txt`). El puente que lo usa (`rizoma-oracle-bridge.jar`) es código propio de RizomaDB, Apache-2.0.
+
 Herramientas solo de compilación (no se distribuyen): esbuild, TypeScript, vitest, eslint, svgo, @resvg/resvg-js (MPL-2.0, generación de los PNG de marca), opentype.js, tipografía Inter (SIL OFL 1.1, convertida a trazados en el logotipo).

@@ -30,7 +30,7 @@ También se instala en VSCodium, Cursor y Windsurf (con su propio `--install-ext
 1. Haz clic en el icono de RizomaDB de la barra de actividad y luego en el botón **+** (o ejecuta **RizomaDB: Nueva conexión**).
 2. Elige tu motor por su logo. Usa el buscador si la lista es larga.
 3. El formulario ya trae los valores habituales de ese motor (host `localhost`, el puerto por defecto, el usuario típico). Cambia solo lo que difiera y agrega la contraseña.
-4. Elige el **entorno**: `dev`, `staging`, `prod` o **Nuevo entorno…** para uno propio (por ejemplo `qa`). Producción pregunta antes de escribir; mira [Conexiones](conexiones.md).
+4. Elige el **entorno**: **Dev**, **QA**, **Staging**, **Producción** o **Nuevo entorno…** para uno propio (por ejemplo `uat`). Producción pregunta antes de escribir; mira [Conexiones](conexiones.md).
 5. **Probar conexión** comprueba sin guardar. **Guardar conexión** la almacena. Si no puede conectar, aún puedes elegir **Guardar sin conectar**.
 
 ## 3. Explorar

@@ -12,7 +12,7 @@
 - Las contraseñas, tokens y claves van al **almacén de secretos** de VS Code. Un catálogo compartido nunca los contiene: cada persona escribe los suyos.
 
 ### Entornos y protección
-Cada conexión tiene un entorno. `prod` es de solo lectura por defecto y `staging` pregunta antes de cada escritura. Elige **Nuevo entorno…** en el formulario para crear el tuyo: dale un nombre (minúsculas, números y guiones) y una protección:
+Cada conexión tiene un entorno: **Dev**, **QA**, **Staging** o **Producción** (guardados como `dev`, `qa`, `staging` y `prod`, los nombres que usan los archivos de política). Producción es el único de solo lectura por defecto, y cada conexión de Producción se puede pasar a editable y de vuelta con el botón del candado; Staging pregunta antes de cada escritura. Elige **Nuevo entorno…** en el formulario para crear el tuyo: dale un nombre (minúsculas, números y guiones) y una protección:
 
 | Protección | Efecto |
 |---|---|
@@ -37,7 +37,7 @@ La segunda pestaña de la misma pantalla lista las conexiones que tienes. Cada t
 ## Varias conexiones: cuál se usa
 Nada se conecta al iniciar VS Code: una conexión se abre la primera vez que la expandes, ejecutas una consulta o pulsas **Conectar**, y puede cerrarse sola cuando está inactiva (mira *Conectada, conectando, desconectada*). La conexión **en uso** es la ligada al editor de consultas que estás viendo; si no hay ninguna ligada, es la última en la que ejecutaste algo. Un editor nuevo pregunta qué conexión usar la primera vez que ejecutas una consulta.
 
-Para cambiarla, haz clic en el nombre de la conexión en la barra de estado (abajo a la izquierda) o ejecuta **RizomaDB: Elegir conexión para este editor**. La lista marca la que está en uso, las ya conectadas y las de solo lectura. Con un editor de consultas abierto, la elección vale para ese editor, así que dos editores pueden usar dos bases Oracle distintas a la vez. Si un servidor no responde, el intento se abandona a los 45 segundos en lugar de quedarse «conectando».
+Para cambiarla, haz clic en el nombre de la conexión en la barra de estado (abajo a la izquierda) o ejecuta **RizomaDB: Elegir conexión para este editor**. La lista marca la que está en uso, las ya conectadas y las de solo lectura. Con un editor de consultas abierto, la elección vale para ese editor, así que dos editores pueden usar dos bases Oracle distintas (con `rizomadb.connections.singleActive` activado, pasar de una a otra reconecta). Si un servidor no responde, el intento se abandona a los 45 segundos en lugar de quedarse «conectando».
 
 ## Conectada, conectando, desconectada
 Una conexión está **desconectada** hasta que la usas, **conectando…** mientras el servidor responde y **conectada** después. El estado se ve en tres sitios: el árbol de conexiones, la barra de estado (un enchufe si está conectada, un círculo giratorio mientras conecta, un enchufe roto si está desconectada, y en el tooltip cuántas conexiones hay abiertas) y el selector de conexión.
@@ -45,7 +45,8 @@ Una conexión está **desconectada** hasta que la usas, **conectando…** mientr
 - **Conectar** y **Desconectar** son botones en la fila de la conexión y en su menú contextual. **RizomaDB: Desconectar todas** (paleta de comandos) cierra todas las conexiones abiertas.
 - Al desconectar una conexión también se contrae en el árbol, para que redibujarlo no la vuelva a abrir.
 - Puede haber varias conexiones abiertas a la vez: abrir una de Oracle no cierra una de MongoDB.
-- **Las conexiones inactivas se cierran solas.** Una conexión que nadie ha usado durante `rizomadb.connections.idleMinutes` minutos (30 por defecto, `0` para no cerrar nunca) se cierra y una notificación lo avisa, con un botón **Reconectar**. Nunca se cierra mientras corre una sentencia, y se reconecta la próxima vez que ejecutes algo.
+- **Una conexión abierta a la vez.** Con `rizomadb.connections.singleActive` (activado por defecto), al abrir una conexión se cierran las demás; la que esté ejecutando una sentencia sigue abierta hasta que termine. Una conexión cerrada se reconecta la próxima vez que la uses.
+- **Las conexiones inactivas siguen abiertas.** Pon minutos en `rizomadb.connections.idleMinutes` para cerrar una conexión que nadie ha usado durante ese tiempo (`0`, el valor por defecto, no la cierra nunca); una notificación lo avisa entonces, con un botón **Reconectar**. Nunca se cierra mientras corre una sentencia. Las sesiones de Oracle envían además una sonda cada 2 minutos, para que un cortafuegos no las corte mientras están inactivas.
 
 ## Bases de datos con miles de tablas
 Un nodo del árbol lista las primeras 2.000 tablas y termina con una fila «…y N más». Para llegar a cualquier tabla, ejecuta **Abrir datos de la tabla** desde la paleta de comandos: pide una conexión (y un esquema) y luego puedes escribir para acotar la lista. En un esquema con más de 1.500 tablas, el autocompletado SQL conoce los nombres de las tablas pero no sus columnas, para no leer todo el catálogo.
@@ -79,7 +80,9 @@ El mismo lector lo usa **RizomaDB: Importar conexiones de otras herramientas…*
 En **Conexiones guardadas**, pulsa el lápiz de una tarjeta. Se abre el mismo formulario con los datos, la contraseña y los ajustes de túnel o proxy; usa el botón del ojo junto a una contraseña para mostrarla u ocultarla. **Guardar cambios** conserva el id, las etiquetas y la elección de solo lectura de la conexión. Si estaba abierta se cierra, para que la próxima conexión use los valores nuevos. Pulsa **Probar conexión** antes si quieres comprobar los cambios: una prueba fallida nunca toca la conexión guardada. Las conexiones de un catálogo compartido no se pueden editar aquí.
 
 ## Solo lectura y editable
-El botón del candado de una conexión guardada (o **RizomaDB: Alternar solo lectura**) la cambia entre solo lectura y editable. Las conexiones de `prod` empiezan en solo lectura; pasar una a editable pide confirmación y cada escritura sigue pidiéndola. Una política (archivo de equipo, proyecto o usuario, o un entorno con «Bloquear escrituras») que prohíba escribir no se puede saltar así: el candado explica que una política lo bloquea. El ajuste *Producción es de solo lectura por defecto* quita ese estado inicial para todas las conexiones `prod`.
+El botón del candado de una conexión guardada (o **RizomaDB: Alternar solo lectura**) la cambia entre solo lectura y editable. Las conexiones de Producción empiezan en solo lectura; pasar una a editable pide confirmación y cada escritura sigue pidiéndola. Una política (archivo de equipo, proyecto o usuario, o un entorno con «Bloquear escrituras») que prohíba escribir no se puede saltar así: el candado explica que una política lo bloquea. El ajuste *Producción es de solo lectura por defecto* quita ese estado inicial para todas las conexiones `prod`.
+
+Un editor vinculado a una conexión de Producción lleva una **franja roja** en el borde izquierdo, y la conexión aparece en rojo en la barra de estado; los resultados de una conexión de Producción llevan una franja roja arriba. La franja del editor y el rojo de la barra de estado se apagan con `rizomadb.editor.productionBand`.
 
 ## Importar desde otras herramientas
 **RizomaDB: Importar conexiones de otras herramientas…** lee cadenas de conexión, `~/.pgpass`, `~/.my.cnf` y archivos de DBeaver y SQLTools. Mira [Migración](migracion.md).

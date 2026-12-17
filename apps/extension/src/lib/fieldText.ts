@@ -43,6 +43,8 @@ const TEXT: Record<string, () => string> = {
   "Region": () => t("Region"),
   "Required by the driver; see `SELECT data_center FROM system.local`": () => t("Required by the driver; see `SELECT data_center FROM system.local`"),
   "SID": () => t("SID"),
+  "Connect through Java (JDBC)": () => t("Connect through Java (JDBC)"),
+  "Used by itself for Oracle older than 12.1. Needs Java 8 or later; the Oracle driver comes with RizomaDB.": () => t("Used by itself for Oracle older than 12.1. Needs Java 8 or later; the Oracle driver comes with RizomaDB."),
   "Only for old-style databases that have a SID instead of a service name": () => t("Only for old-style databases that have a SID instead of a service name"),
   "Secret access key": () => t("Secret access key"),
   "Service name": () => t("Service name"),

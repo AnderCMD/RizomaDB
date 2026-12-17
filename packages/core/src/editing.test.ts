@@ -10,7 +10,7 @@ import { postgresDriver } from "@rizomadb/driver-postgres";
 import { mysqlDriver } from "@rizomadb/driver-mysql";
 import { mssqlDriver } from "@rizomadb/driver-mssql";
 import { oracleDriver } from "@rizomadb/driver-oracle";
-import { applyChanges, chooseRowKey, EditError, EditQueue, generate, defaultEffectivePolicy, keyColumns, keySource, type EditTarget } from "./index.js";
+import { applyChanges, chooseRowKey, EditError, EditQueue, generate, defaultEffectivePolicy, keyColumns, keySource, ROWID_KEY, rowidKey, type EditTarget } from "./index.js";
 
 const ctl = new AbortController().signal;
 const run = (c: Connection, sql: string, params: never[] = []) => collect(c.execute({ sql, params }, ctl));
@@ -137,6 +137,27 @@ for (const e of engines) {
       expect(await all()).toEqual([[1, "z"], [2, "y"], [2, "y"]]);
       await applyChanges([{ kind: "delete", key: { [A]: 1, [B]: "z" }, before: {} }], { ...t.base, target: nk });
       expect(await all()).toEqual([[2, "y"], [2, "y"]]);
+      await t.close();
+    });
+
+    it.skipIf(e.id !== "oracle")("edits an Oracle table without a primary key by ROWID: duplicate rows and LOBs included", async () => {
+      const t = await setup();
+      await run(t.admin, "CREATE TABLE dup (a NUMBER, note CLOB)");
+      await run(t.admin, "INSERT INTO dup VALUES (1, 'same')");
+      await run(t.admin, "INSERT INTO dup VALUES (1, 'same')");
+      const target: EditTarget = { ...(await t.describe("dup")), rowKey: rowidKey() };
+      expect(keySource(target)).toBe("rowid");
+      const read = async () => (await run(t.admin, `SELECT ROWIDTOCHAR(d.ROWID) "${ROWID_KEY}", d.* FROM dup d ORDER BY 1`)).rows;
+      const [first, second] = await read();
+      const preview = generate(e.plugin, target, { kind: "update", key: { [ROWID_KEY]: first![0]! }, before: { NOTE: "same" }, set: { NOTE: "changed" } });
+      expect(preview.sql).toMatch(/^UPDATE (".+"\.)?"DUP" SET "NOTE" = :1 WHERE ROWID = CHARTOROWID\(:2\)$/);
+      // Two identical rows: the ROWID still picks exactly one of them, and the CLOB is written like any text.
+      await applyChanges([preview.change], { ...t.base, target });
+      expect((await read()).map((r) => [r[0], r[2]])).toEqual([[first![0], "changed"], [second![0], "same"]]);
+      await applyChanges([{ kind: "delete", key: { [ROWID_KEY]: second![0]! }, before: { A: 1, NOTE: "same" } }], { ...t.base, target });
+      expect((await read()).map((r) => r[2])).toEqual(["changed"]);
+      // A row that is gone (another session deleted it) is a conflict, not a silent no-op.
+      await expect(applyChanges([{ kind: "delete", key: { [ROWID_KEY]: second![0]! }, before: {} }], { ...t.base, target })).rejects.toMatchObject({ code: "conflict" });
       await t.close();
     });
 

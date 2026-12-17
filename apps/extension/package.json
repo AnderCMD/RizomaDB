@@ -746,6 +746,11 @@
           "default": true,
           "markdownDescription": "%cfg.highlightStatement%"
         },
+        "rizomadb.editor.productionBand": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.productionBand%"
+        },
         "rizomadb.explorer.groupByFamily": {
           "type": "boolean",
           "default": true,
@@ -796,9 +801,20 @@
         },
         "rizomadb.connections.idleMinutes": {
           "type": "number",
-          "default": 30,
+          "default": 0,
           "minimum": 0,
           "markdownDescription": "%cfg.idleMinutes%"
+        },
+        "rizomadb.connections.singleActive": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.singleActive%"
+        },
+        "rizomadb.oracle.javaPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%cfg.oracleJavaPath%"
         },
         "rizomadb.history.enabled": {
           "type": "boolean",

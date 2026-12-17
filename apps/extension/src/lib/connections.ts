@@ -45,6 +45,8 @@ export class ConnectionManager {
   /** The host says which connection is running a statement right now: never closed while busy. */
   isBusy: (id: string) => boolean = () => false;
   private closedListeners = new Set<(id: string, reason: "idle") => void>();
+  /** Keep one connection open at a time: opening another closes the rest (except one running a statement). */
+  singleActive = false;
   /** The built-in default: connections in `prod` are read-only unless they were switched to editable on purpose. */
   prodReadOnly = true;
   /** How long a driver or tunnel may take to answer before the attempt is abandoned. */
@@ -177,6 +179,7 @@ export class ConnectionManager {
     if (existing) { this.lastUsed.set(id, Date.now()); return existing; }
     const p = this.get(id);
     if (!p) return Promise.reject(new Error(`Unknown connection: ${id}`));
+    if (this.singleActive) for (const other of [...this.open.keys()]) if (other !== id && !this.isBusy(other)) void this.disconnect(other);
     const pending = (async () => {
       const driver = await this.loadDriver(p.driver);
       // catalog entries carry no secrets: ask this user once and keep the answer in their own SecretStorage

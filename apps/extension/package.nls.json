@@ -21,10 +21,11 @@
   "cmd.deleteConnection": "Delete Connection",
   "cmd.refresh": "Refresh",
   "cfg.confirmDestructive": "Ask for confirmation before destructive statements (DROP, TRUNCATE, UPDATE/DELETE without WHERE). Read-only blocking is never affected by this setting.",
-  "cfg.prodReadOnly": "Treat connections tagged `prod` as read-only.",
+  "cfg.prodReadOnly": "Treat Production connections as read-only. Each one can still be made editable with the lock button (and back to read-only) when you need to change something.",
   "cfg.maxRows": "Maximum rows kept in one result view across all loaded pages.",
   "cfg.timeout": "Query timeout in seconds (0 = none).",
   "cfg.idleMinutes": "Close a connection nobody has used for this many minutes; it reconnects the next time you use it (0 = never close automatically).",
+  "cfg.singleActive": "Keep one connection open at a time: opening another closes the rest (one that is running a statement stays open until it ends). Each reconnects the next time you use it.",
   "cfg.historyEnabled": "Record executed statements in a local history file (secrets are redacted).",
   "cfg.retention": "Days to keep history entries.",
   "cmd.review": "Review Pending Changes",
@@ -84,7 +85,7 @@
   "cfg.language": "Language of the RizomaDB screens and messages: `auto` follows the VS Code display language, or force `en` or `es`. Command and setting names always follow VS Code.",
   "cfg.resultsLocation": "Where query results and opened tables appear: `bottom` (lower half under the editor, default), `full` (the whole editor area) or `beside` (next to the editor).",
   "cfg.groupByFamily": "Group the connections in the tree by engine type (relational, document, key-value…).",
-  "cfg.environments": "Extra environments next to dev, staging and prod, e.g. `{ \"name\": \"qa\", \"protection\": \"confirm\" }`. Protection: `none`, `confirm` (ask before every write) or `readOnly` (block writes). Add one from the New connection screen too.",
+  "cfg.environments": "Extra environments next to Dev, QA, Staging and Production, e.g. `{ \"name\": \"uat\", \"protection\": \"confirm\" }`. Protection: `none`, `confirm` (ask before every write) or `readOnly` (block writes). Add one from the New connection screen too.",
   "cfg.pageSize": "Rows loaded per page of query results. \"Load more\" in the results view fetches the next page on every engine.",
   "cfg.keysetPaging": "Page tables by their primary key instead of skipping rows. \"Load more\" then starts right after the last row, so it stays fast on large tables. Opening a table sorts it by its key. SQLite, PostgreSQL, MySQL, SQL Server and Oracle only; other engines and tables without a primary key keep skipping rows. A custom sort in the filter box also keeps skipping rows.",
   "cfg.applyImmediately": "Save each cell edit as soon as you confirm it, without pressing Apply. On `dev` connections it applies silently; every other environment still asks first, and policies and read-only rules always apply.",
@@ -115,5 +116,7 @@
   "walk.edit.title": "Edit data safely",
   "walk.edit.desc": "Double-click a cell, review the pending changes and apply them in one transaction. The guide walks you through it.\n[Open the guide](command:rizomadb.openGuide)",
   "walk.settings.title": "Make it yours",
-  "walk.settings.desc": "Language, where results open, environments and protections.\n[Open the settings](command:rizomadb.openSettings)"
+  "walk.settings.desc": "Language, where results open, environments and protections.\n[Open the settings](command:rizomadb.openSettings)",
+  "cfg.oracleJavaPath": "Java runtime used to connect to Oracle Database older than 12.1 (compatibility mode, through the JDBC driver included with RizomaDB). Leave empty to use `JAVA_HOME` or `java` on the `PATH`. Java 8 or later.",
+  "cfg.productionBand": "Mark editors bound to a Production connection with a red band along the left edge, and the connection in the status bar in red."
 }

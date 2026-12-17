@@ -30,6 +30,7 @@ export const meta: Omit<DriverPlugin, "connect"> = {
       user: { type: "string", title: "User" },
       password: { type: "string", title: "Password", secret: true },
       readOnly: { type: "boolean", title: "Read-only", default: false },
+      jdbc: { type: "boolean", title: "Connect through Java (JDBC)", default: false, description: "Used by itself for Oracle older than 12.1. Needs Java 8 or later; the Oracle driver comes with RizomaDB." },
     },
   },
 };

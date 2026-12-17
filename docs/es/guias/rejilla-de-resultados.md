@@ -8,16 +8,31 @@ Abrir una tabla o ejecutar una consulta muestra las filas en una rejilla hecha p
 1. **Cabecera**: la conexión (logo, nombre, entorno), la tabla y un estado como `1 000 filas · 12 ms · hay más filas`.
 2. **Pestañas** (solo para tablas): **Datos**, **Propiedades**, **Relaciones**, **DDL**.
 3. **Línea de consulta**: la sentencia que produjo las filas. **Es editable.**
-4. **Barra de filtro** (tablas de los motores soportados): filtra y ordena en la base de datos.
+4. **Barra de filtro** (tablas y consultas de un solo `SELECT` de los motores soportados): filtra y ordena en la base de datos. El botón se oculta donde no aplica.
 5. **Barra de herramientas**: buscar, filtros por columna, mostrar/ocultar columnas, panel de registro, filas compactas, copiar, guardar, ejecutar de nuevo, atajos.
 6. **Barra de edición** (resultados editables): editar, agregar fila, eliminar, deshacer, rehacer, revisar SQL, descartar, **Aplicar**.
-7. **La rejilla**, y un **pie** con el número de filas, el tiempo y estadísticas de la columna seleccionada.
+7. **La rejilla**, y un **pie** con el número de filas (y **Contar filas**, para el total en la base de datos), el tiempo y estadísticas de la columna seleccionada. Los resultados de una conexión de **Producción** llevan una franja roja arriba.
 
 ## La línea de consulta
-Cambia el texto y pulsa el botón de reproducir o **Ctrl/⌘+Enter** para ejecutarla; **Esc** devuelve el original. El texto editado es una **consulta nueva**: ya no dice qué tabla muestra, así que su resultado es de solo lectura. Si tienes ediciones pendientes se te pregunta antes de descartarlas. El texto sin cambios solo vuelve a ejecutar la vista de la tabla. Los otros dos botones copian la consulta o la abren en un editor normal.
+La línea muestra solo la sentencia activa: se quitan los comentarios y las líneas en blanco (los *hints* del optimizador como `/*+ … */` se mantienen), y eso es también lo que se ejecuta y lo que guarda el historial. Los comentarios dentro de código almacenado (un procedimiento, un disparador) se conservan. Cambia el texto y pulsa el botón de reproducir o **Ctrl/⌘+Enter** para ejecutarla; **Esc** devuelve el original. El texto editado es una **consulta nueva**: su resultado solo es editable si sigue leyendo una tabla entera (`SELECT * FROM tabla …`). Si tienes ediciones pendientes se te pregunta antes de descartarlas. El texto sin cambios solo vuelve a ejecutar la vista de la tabla. Los otros dos botones copian la consulta o la abren en un editor normal.
 
 ## Filtrar en la base de datos
-Las cajas de condición y orden están plegadas para dejar espacio a los resultados: pulsa el botón de filtrar y ordenar de la barra para abrirlas. Un filtro activo las mantiene abiertas.
+Las cajas de condición y orden están plegadas para dejar espacio a los resultados: pulsa el botón de filtrar y ordenar de la barra para abrirlas. Un filtro activo las mantiene abiertas. Una consulta que ejecutaste se filtra leyéndola como subconsulta (`SELECT * FROM (tu consulta) …`).
+
+Los **filtros por columna** reducen las filas ya cargadas mientras escribes. En los motores SQL, pulsa **Enter** en uno para buscar en **toda la tabla** en la base de datos: el texto de cada columna se convierte en una condición, que se añade al cuadro de filtro para que la veas y la edites.
+
+| Escribes | Conserva las filas en que la columna… |
+|---|---|
+| `abc` | contiene `abc` (sin distinguir mayúsculas donde el motor lo permite) |
+| `=abc`, `!=abc` (o `<>abc`) | es exactamente / no es `abc` |
+| `>10`, `>=10`, `<10`, `<=10` | se compara con el valor: los números como números, `2024-01-31` (con hora opcional) como fecha en columnas de fecha, el resto como texto |
+| `10..20` | está entre ambos valores, ambos incluidos |
+| `null` (o `empty`, `vacío`) / `!null` | está vacía (NULL o texto vacío) / no lo está |
+
+Los mismos operadores valen para las filas ya cargadas. Una columna de texto largo o binaria (un CLOB de Oracle, por ejemplo) se puede buscar pero no comparar.
+
+## Contar filas
+El botón **Contar filas** del pie ejecuta `SELECT COUNT(*)` sobre toda la tabla o consulta en la base de datos, con el filtro aplicado, y muestra el total. Solo se ejecuta cuando lo pulsas (un recuento puede ser lento en una tabla grande), por la misma conexión y política que tus sentencias.
 
 Para las tablas, una barra bajo la línea de consulta cambia la propia sentencia, así que la paginación y la edición siguen funcionando:
 

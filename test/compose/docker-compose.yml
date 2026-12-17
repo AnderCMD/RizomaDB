@@ -20,6 +20,12 @@ services:
     image: gvenzl/oracle-free:23-slim-faststart
     environment: { ORACLE_PASSWORD: rizoma_test }
     ports: ["15219:1521"]
+  # Oracle 11g XE: older than 12.1, so RizomaDB reaches it through the JDBC compatibility mode (x86 image).
+  oracle11:
+    image: gvenzl/oracle-xe:11-slim
+    platform: linux/amd64
+    environment: { ORACLE_PASSWORD: rizoma_test }
+    ports: ["15211:1521"]
   mongo:
     image: mongo:7
     ports: ["27018:27017"]

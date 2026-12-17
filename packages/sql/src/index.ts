@@ -8,3 +8,4 @@ export * from "./params.js";
 export * from "./format.js";
 export * from "./keywords.js";
 export * from "./explain.js";
+export * from "./comments.js";

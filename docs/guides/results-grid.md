@@ -8,16 +8,31 @@ Opening a table or running a query shows the rows in a grid built for exploring.
 1. **Header**: the connection (logo, name, environment), the table, and a status such as `1 000 rows · 12 ms · more rows available`.
 2. **Tabs** (only for tables): **Data**, **Properties**, **Relations**, **DDL**.
 3. **Query line**: the statement that produced the rows. **It is editable.**
-4. **Filter bar** (tables of the supported engines): filter and order in the database.
+4. **Filter bar** (tables and single-`SELECT` queries of the supported engines): filter and order in the database. The button is hidden where it does not apply.
 5. **Toolbar**: find, filters per column, show/hide columns, record panel, compact rows, copy, save, run again, shortcuts.
 6. **Edit bar** (editable results): edit, add row, delete, undo, redo, review SQL, discard, **Apply**.
-7. **Grid**, then a **footer** with the row count, time and statistics of the selected column.
+7. **Grid**, then a **footer** with the row count (and **Count rows**, for the total in the database), time and statistics of the selected column. Results of a **Production** connection have a red band along the top.
 
 ## The query line
-Change the text and press the play button or **Ctrl/⌘+Enter** to run it; **Esc** puts the original back. Edited text is a **new query**: it no longer says which table it shows, so its result is read-only. If you have pending edits you are asked before they are discarded. Unchanged text just re-runs the table view. The other two buttons copy the query or open it in a normal editor.
+The line shows only the active statement: comments and blank lines are left out (optimizer hints such as `/*+ … */` stay), and that is also what runs and what the history keeps. Comments inside stored code (a procedure, a trigger) are kept. Change the text and press the play button or **Ctrl/⌘+Enter** to run it; **Esc** puts the original back. Edited text is a **new query**: its result is editable only when it still reads one table whole (`SELECT * FROM table …`). If you have pending edits you are asked before they are discarded. Unchanged text just re-runs the table view. The other two buttons copy the query or open it in a normal editor.
 
 ## Filtering in the database
-The condition and order boxes are folded to leave room for the results: press the filter-and-order button in the toolbar to open them. A filter that is active keeps them open.
+The condition and order boxes are folded to leave room for the results: press the filter-and-order button in the toolbar to open them. A filter that is active keeps them open. A query you ran is filtered by reading it as a subquery (`SELECT * FROM (your query) …`).
+
+The **filters per column** narrow the rows already loaded as you type. On SQL engines, press **Enter** in one to search the **whole table** in the database instead: each column's text becomes a condition, added to the filter box so you can see and edit it.
+
+| You type | Keeps the rows where the column… |
+|---|---|
+| `abc` | contains `abc` (case-insensitive where the engine allows it) |
+| `=abc`, `!=abc` (or `<>abc`) | is exactly / is not `abc` |
+| `>10`, `>=10`, `<10`, `<=10` | compares with the value: numbers as numbers, `2024-01-31` (optionally with a time) as a date on date columns, the rest as text |
+| `10..20` | is between both values, both included |
+| `null` (or `empty`, `vacío`) / `!null` | is empty (NULL, or empty text) / is not |
+
+The same operators apply to the rows already loaded. A large text or binary column (an Oracle CLOB, for example) can be searched but not compared.
+
+## Counting rows
+The footer's **Count rows** button runs `SELECT COUNT(*)` over the whole table or query in the database, with the filter applied, and shows the total. It runs only when you press it (a count can be slow on a big table), through the same connection and policy as your statements.
 
 For tables, a bar under the query line changes the statement itself, so paging and editing keep working:
 

@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import type { ConnectionManager } from "../lib/connections.js";
 import type { ConnectionProfile } from "@rizomadb/core";
-import type { TableInfo } from "@rizomadb/driver-api";
+import type { SynonymInfo, TableInfo } from "@rizomadb/driver-api";
 import { t } from "../i18n.js";
 import { ENGINES, FAMILY_ORDER, type EngineFamily } from "../engineCatalog.js";
 import { ENGINE_LOGOS } from "../engineLogos.js";
@@ -13,8 +14,9 @@ export type Node =
   | { kind: "group"; family: EngineFamily; profiles: ConnectionProfile[] }
   | { kind: "connection"; profile: ConnectionProfile }
   | { kind: "schema"; profile: ConnectionProfile; schema: string }
-  | { kind: "category"; profile: ConnectionProfile; schema?: string; views: boolean; items: TableInfo[] }
-  | { kind: "table"; profile: ConnectionProfile; schema?: string; name: string; isView: boolean }
+  | { kind: "category"; profile: ConnectionProfile; schema?: string; views: boolean; items: TableInfo[]; synonyms?: SynonymInfo[] }
+  /** `alias`: the synonym this node was reached through (schema and name are then those of the table it names). */
+  | { kind: "table"; profile: ConnectionProfile; schema?: string; name: string; isView: boolean; alias?: string }
   | { kind: "column"; label: string; detail: string; pk: boolean };
 
 const envColor: Record<string, string> = { prod: "charts.red", staging: "charts.yellow", dev: "charts.green" };
@@ -89,10 +91,10 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
       const src = this.mgr.sourceOf(p.id);
       const db = databaseOf(p), isActive = this.activeId() === p.id;
       const state = connected ? t("connected") : connecting ? t("connecting…") : t("disconnected");
-      it.description = `${isActive ? "● " : ""}${state} · [${p.environment.toUpperCase()}]${db ? ` · ${db}` : ""}${src ? ` · ${src}` : ""}${ro ? " · " + t("read-only") : ""}`;
+      it.description = `${isActive ? "● " : ""}${state} · [${envLabel(p.environment)}]${db ? ` · ${db}` : ""}${src ? ` · ${src}` : ""}${ro ? " · " + t("read-only") : ""}`;
       it.iconPath = this.icon(p);
       it.contextValue = connected ? "connection.on" : "connection.off";
-      it.tooltip = `${p.name} (${engineOf(p)?.name ?? p.driver}) — ${p.environment}${db ? ` — ${db}` : ""}${isActive ? ` — ${t("Active connection")}` : ""} — ${connected ? t("Connected") : connecting ? t("Connecting…") : t("disconnected")}`;
+      it.tooltip = `${p.name} (${engineOf(p)?.name ?? p.driver}) — ${envLabel(p.environment)}${db ? ` — ${db}` : ""}${isActive ? ` — ${t("Active connection")}` : ""} — ${connected ? t("Connected") : connecting ? t("Connecting…") : t("disconnected")}`;
       return it;
     }
     if (n.kind === "schema") {
@@ -100,14 +102,15 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
       it.iconPath = new vscode.ThemeIcon("database"); it.contextValue = "schema"; return it;
     }
     if (n.kind === "category") {
-      const it = new vscode.TreeItem(n.views ? t("Views") : objectsLabel(n.profile.driver), vscode.TreeItemCollapsibleState.Collapsed);
-      it.description = `(${n.items.length})`;
-      it.iconPath = new vscode.ThemeIcon(n.views ? "eye" : "list-flat", new vscode.ThemeColor(n.views ? "charts.blue" : "charts.purple"));
+      const it = new vscode.TreeItem(n.synonyms ? t("Synonyms") : n.views ? t("Views") : objectsLabel(n.profile.driver), vscode.TreeItemCollapsibleState.Collapsed);
+      it.description = `(${n.synonyms?.length ?? n.items.length})`;
+      it.iconPath = new vscode.ThemeIcon(n.synonyms ? "references" : n.views ? "eye" : "list-flat", new vscode.ThemeColor(n.synonyms ? "charts.green" : n.views ? "charts.blue" : "charts.purple"));
       it.contextValue = "category"; return it;
     }
     if (n.kind === "table") {
-      const it = new vscode.TreeItem(n.name, vscode.TreeItemCollapsibleState.Collapsed);
-      it.iconPath = new vscode.ThemeIcon(n.isView ? "eye" : n.profile.driver === "redis" ? "key" : n.profile.driver === "mongodb" ? "json" : "table");
+      const it = new vscode.TreeItem(n.alias ?? n.name, vscode.TreeItemCollapsibleState.Collapsed);
+      if (n.alias) { it.description = `→ ${n.schema ? `${n.schema}.` : ""}${n.name}`; it.tooltip = t("Synonym of {0}", `${n.schema ? `${n.schema}.` : ""}${n.name}`); }
+      it.iconPath = new vscode.ThemeIcon(n.alias ? "references" : n.isView ? "eye" : n.profile.driver === "redis" ? "key" : n.profile.driver === "mongodb" ? "json" : "table");
       it.contextValue = n.profile.driver === "redis" || n.profile.driver === "mongodb" ? `table.${n.profile.driver}` : "table";
       it.command = { command: "rizomadb.openTable", title: t("Open"), arguments: [n] };
       return it;
@@ -127,8 +130,11 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
       if (n.kind === "column") return [];
       if (n.kind === "category") {
         // A database with tens of thousands of tables would freeze the window while the tree is built: show a first slice and say how to reach the rest.
-        const shown = n.items.slice(0, MAX_TREE_ITEMS).map((x): Node => ({ kind: "table", profile: n.profile, ...(n.schema ? { schema: n.schema } : {}), name: x.name, isView: x.kind === "view" }));
-        if (n.items.length > MAX_TREE_ITEMS) shown.push({ kind: "column", label: t("…and {0} more", n.items.length - MAX_TREE_ITEMS), detail: t("run Open Table Data to search all of them"), pk: false });
+        const shown = n.synonyms
+          ? n.synonyms.slice(0, MAX_TREE_ITEMS).map((y): Node => ({ kind: "table", profile: n.profile, ...(y.target.schema ? { schema: y.target.schema } : {}), name: y.target.name, isView: false, alias: y.schema === "PUBLIC" ? `PUBLIC.${y.name}` : y.name }))
+          : n.items.slice(0, MAX_TREE_ITEMS).map((x): Node => ({ kind: "table", profile: n.profile, ...(n.schema ? { schema: n.schema } : {}), name: x.name, isView: x.kind === "view" }));
+        const total = n.synonyms?.length ?? n.items.length;
+        if (total > MAX_TREE_ITEMS) shown.push({ kind: "column", label: t("…and {0} more", total - MAX_TREE_ITEMS), detail: t("run Open Table Data to search all of them"), pk: false });
         return shown;
       }
       // VS Code re-expands the nodes that were open last time as soon as the view appears. Connecting every one of them (tunnels, TLS,
@@ -136,7 +142,7 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
       if (!this.mgr.isConnected(n.profile.id) && Date.now() - this.startedAt < RESTORE_GRACE_MS) return [];
       const conn = await this.mgr.connect(n.profile.id);
       const driver = await this.mgr.loadDriver(n.profile.driver);
-      const key = n.kind === "connection" ? "c" : n.kind === "schema" ? `s:${n.schema}` : `t:${n.schema ?? ""}:${n.kind === "table" ? n.name : ""}`;
+      const key = n.kind === "connection" ? "c" : n.kind === "schema" ? `s:${n.schema}` : `t:${n.schema ?? ""}:${n.kind === "table" ? `${n.name}:${n.alias ?? ""}` : ""}`;
       let store = this.cache.get(conn);
       if (!store) { store = new Map(); this.cache.set(conn, store); }
       const hit = store.get(key); if (hit) return hit;
@@ -145,7 +151,9 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
         const list = await conn.introspect().listTables(schema);
         const tables = list.filter((x) => x.kind !== "view"), views = list.filter((x) => x.kind === "view");
         const mk = (items: TableInfo[], isViews: boolean): Node => ({ kind: "category", profile: n.profile, ...(schema ? { schema } : {}), views: isViews, items });
-        return [mk(tables, false), ...(views.length ? [mk(views, true)] : [])];
+        // Only Oracle has synonyms; a dictionary that refuses to list them leaves the rest of the tree intact.
+        const synonyms = n.profile.driver === "oracle" ? await conn.introspect().synonyms?.(schema).catch(() => []) ?? [] : [];
+        return [mk(tables, false), ...(views.length ? [mk(views, true)] : []), ...(synonyms.length ? [{ kind: "category" as const, profile: n.profile, ...(schema ? { schema } : {}), views: false, items: [], synonyms }] : [])];
       };
       if (n.kind === "connection") {
         if (driver.capabilities.schemas) return remember((await conn.introspect().listSchemas()).map((schema) => ({ kind: "schema", profile: n.profile, schema })));

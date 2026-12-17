@@ -1,4 +1,5 @@
 import { HostToConnect } from "../../connectMessages.js";
+import { envName } from "../../lib/environments.js";
 import { JDBC_DRIVERS, JdbcUrlError, parseJdbcUrl } from "../../lib/jdbcUrl.js";
 import { tr as msg } from "./i18n.js";
 import { icon, iconButton, enableTips, engineLogo as logo } from "./ui.js";
@@ -59,7 +60,7 @@ function showSaved() {
     const li = el("li", { class: `conn-card${c.active ? " is-active" : ""}` });
     li.append(e ? logo(e, 40) : icon("rows", 28));
     const info_ = el("div", { class: "conn-info" });
-    const title = el("div", { class: "conn-title" }); title.append(el("strong", {}, c.name), el("span", { class: `chip env-${c.environment}` }, c.environment.toUpperCase()));
+    const title = el("div", { class: "conn-title" }); title.append(el("strong", {}, c.name), el("span", { class: `chip env-${c.environment}` }, envName(c.environment, msg("Production"))));
     if (c.active) title.append(el("span", { class: "chip active" }, `● ${msg("Active")}`));
     if (c.readOnly) title.append(el("span", { class: "chip" }, msg("read-only")));
     if (c.shared) title.append(el("span", { class: "chip" }, msg("shared")));
@@ -170,10 +171,10 @@ function showForm(m: { key: string; driver: string; fields: Field[]; tunnel: boo
   const selectOf = (opts: [string, string][]) => { const s = el("select"); for (const [v, l] of opts) s.append(el("option", { value: v }, l)); return s; };
 
   const name = text(m.defaultName);
-  const envOptions: [string, string][] = m.environments.map((n) => [n, n === "prod" ? `prod — ${msg("read-only by default")}` : n]);
+  const envOptions: [string, string][] = m.environments.map((n) => [n, n === "prod" ? `${envName(n, msg("Production"))} — ${msg("read-only by default")}` : envName(n, msg("Production"))]);
   envOptions.push(["__new__", msg("New environment…")]);
   const env = selectOf(envOptions);
-  const newEnvName = text(""); newEnvName.setAttribute("maxlength", "24"); newEnvName.placeholder = "qa";
+  const newEnvName = text(""); newEnvName.setAttribute("maxlength", "24"); newEnvName.placeholder = "uat";
   const newEnvProt = selectOf([["confirm", msg("Ask before every write")], ["readOnly", msg("Block writes")], ["none", msg("No protection")]]);
   if (editing) {
     if (m.environments.includes(editing.environment)) env.value = editing.environment;

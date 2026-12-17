@@ -59,6 +59,9 @@ export interface ForeignKey {
   to: { schema?: string; table: string; columns: string[] };
 }
 
+/** Another name for a table or view (Oracle). `schema` is the owner, or PUBLIC. */
+export interface SynonymInfo { schema?: string; name: string; target: { schema?: string; name: string } }
+
 export interface IndexInfo {
   name: string;
   schema?: string;
@@ -74,6 +77,8 @@ export interface IntrospectionApi {
   /** Every table/view of the schema with its columns, in one round trip (used by completion). */
   describeSchema?(schema?: string): Promise<TableInfo[]>;
   foreignKeys?(schema?: string): Promise<ForeignKey[]>;
+  /** Synonyms owned by the schema, plus the public ones that point into user schemas when it is the current one. */
+  synonyms?(schema?: string): Promise<SynonymInfo[]>;
   listSchemas(): Promise<string[]>;
   listTables(schema?: string): Promise<TableInfo[]>;
   describeTable(ref: TableRef): Promise<TableInfo>;

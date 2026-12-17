@@ -1,15 +1,16 @@
 import { meta, quoteIdent } from "./meta.js";
+import { connectJdbc, jdbcAvailable } from "./jdbc.js";
 import oracledb from "oracledb";
 import {
   DriverError, type ColumnInfo, type Connection, type DriverErrorKind, type DriverPlugin,
-  type ExecuteRequest, type ForeignKey, type IndexInfo, type IntrospectionApi, type ResultEvent, type TableInfo, type Transaction, type Value,
+  type ExecuteRequest, type ForeignKey, type IndexInfo, type IntrospectionApi, type ResultEvent, type SynonymInfo, type TableInfo, type Transaction, type Value,
 } from "@rizomadb/driver-api";
 
 
 
 const SAFE_MAX = BigInt(Number.MAX_SAFE_INTEGER), SAFE_MIN = BigInt(Number.MIN_SAFE_INTEGER);
 
-function mapError(e: unknown): DriverError {
+export function mapError(e: unknown): DriverError {
   if (e instanceof DriverError) return e;
   const err = e as { message?: string; errorNum?: number; code?: string; offset?: number };
   const msg = err.message ?? String(e);
@@ -36,12 +37,15 @@ export function isReadOnlySafe(sql: string): boolean {
   return /^\s*(select|with|explain)\b/i.test(s) && !WRITE_RE.test(s) && !/\bfor\s+update\b/i.test(s);
 }
 
-const isQuery = (sql: string) => /^\s*(\/\*[\s\S]*?\*\/\s*|--[^\n]*\n\s*)*(select|with)\b/i.test(sql);
+export const isQuery = (sql: string) => /^\s*(\/\*[\s\S]*?\*\/\s*|--[^\n]*\n\s*)*(select|with)\b/i.test(sql);
 
 /** NUMBER arrives as text so 64-bit and decimal values never pass through a JS double. */
-const fetchTypeHandler = (m: { dbType?: unknown }) => (m.dbType === oracledb.DB_TYPE_NUMBER ? { type: oracledb.STRING } : undefined);
+// NUMBER as text keeps every digit. LOBs come as their content, not as stream objects the grid cannot show or edit.
+const fetchTypeHandler = (m: { dbType?: unknown }) =>
+  m.dbType === oracledb.DB_TYPE_NUMBER || m.dbType === oracledb.DB_TYPE_CLOB || m.dbType === oracledb.DB_TYPE_NCLOB ? { type: oracledb.STRING }
+    : m.dbType === oracledb.DB_TYPE_BLOB ? { type: oracledb.BUFFER } : undefined;
 
-function normalize(v: unknown, dbTypeName: string): Value {
+export function normalize(v: unknown, dbTypeName: string): Value {
   if (v === null || v === undefined) return null;
   if (dbTypeName === "NUMBER" && typeof v === "string") {
     if (/^-?\d+$/.test(v)) { const b = BigInt(v); return b > SAFE_MAX || b < SAFE_MIN ? b : Number(b); }
@@ -52,7 +56,7 @@ function normalize(v: unknown, dbTypeName: string): Value {
   return v as Value;
 }
 
-function kindOf(t: string): ColumnInfo["kind"] {
+export function kindOf(t: string): ColumnInfo["kind"] {
   if (t === "NUMBER") return "decimal";
   if (/FLOAT|DOUBLE/.test(t)) return "float";
   if (/CHAR|CLOB|LONG$/.test(t)) return "text";
@@ -61,6 +65,14 @@ function kindOf(t: string): ColumnInfo["kind"] {
   if (t === "JSON") return "json";
   if (t === "BOOLEAN") return "boolean";
   return "other";
+}
+
+/** The column type as the dictionary writes it (VARCHAR2(10), NUMBER(12,2), TIMESTAMP(6)), from the statement's own metadata. */
+export function typeLabel(m: { name?: string; byteSize?: number | undefined; precision?: number | undefined; scale?: number | undefined }, base: string): string {
+  if (/^(N?VARCHAR2?|N?CHAR|RAW)$/.test(base) && m.byteSize) return `${base}(${m.byteSize})`;
+  if (base === "NUMBER" && m.precision) return `NUMBER(${m.precision}${m.scale && m.scale > 0 ? `,${m.scale}` : ""})`;
+  if (/^TIMESTAMP/.test(base) && m.precision !== undefined && m.precision !== 6) return base.replace(/^TIMESTAMP/, `TIMESTAMP(${m.precision})`);
+  return base;
 }
 
 const bindOf = (v: Value) => (v === null ? { val: null, type: oracledb.STRING } : typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? Buffer.from(v) : typeof v === "object" && !(v instanceof Date) && !Array.isArray(v) ? JSON.stringify((v as { json: unknown }).json) : v);
@@ -87,7 +99,7 @@ async function* run(conn: oracledb.Connection, state: { readOnly: boolean; inTx:
     let cols: ColumnInfo[] | undefined;
     stream.on("metadata", (m: oracledb.Metadata<unknown>[]) => {
       names = m.map((x) => x.dbType?.columnTypeName ?? "");
-      cols = m.map((x, i) => ({ name: x.name, nativeType: names[i]!, kind: kindOf(names[i]!) }));
+      cols = m.map((x, i) => ({ name: x.name, nativeType: typeLabel(x, names[i]!), kind: kindOf(names[i]!) }));
     });
     let buf: Value[][] = [], n = 0, sent = false;
     for await (const row of stream as AsyncIterable<unknown[]>) {
@@ -109,24 +121,17 @@ async function* run(conn: oracledb.Connection, state: { readOnly: boolean; inTx:
   }
 }
 
-class OracleConnection implements Connection {
-  private state: { readOnly: boolean; inTx: boolean };
-  constructor(private conn: oracledb.Connection, readonly serverInfo: Connection["serverInfo"], readOnly: boolean) { this.state = { readOnly, inTx: false }; }
-  execute(req: ExecuteRequest, signal: AbortSignal) { return run(this.conn, this.state, req, signal); }
-  quoteIdent = quoteIdent;
-  private async rows(sql: string, binds: Record<string, unknown> = {}): Promise<Record<string, unknown>[]> {
-    const previous = this.conn.callTimeout;
-    this.conn.callTimeout = INTROSPECTION_TIMEOUT_MS;
-    try { return (await this.conn.execute(sql, binds as oracledb.BindParameters, { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows as Record<string, unknown>[]; }
-    catch (e) { throw mapError(e); }
-    finally { this.conn.callTimeout = previous; }
-  }
-  introspect(): IntrospectionApi {
+/** Dictionary reads shared by both ways of connecting (node-oracledb Thin, and the JDBC bridge for old servers). */
+export type RowsFn = (sql: string, binds?: Record<string, unknown>) => Promise<Record<string, unknown>[]>;
+const LEGACY_SYSTEM_USERS = ["SYS", "SYSTEM", "OUTLN", "DBSNMP", "APPQOSSYS", "ANONYMOUS", "CTXSYS", "DIP", "EXFSYS", "MDDATA", "MDSYS", "MGMT_VIEW", "OLAPSYS",
+  "ORACLE_OCM", "ORDDATA", "ORDPLUGINS", "ORDSYS", "OWBSYS", "OWBSYS_AUDIT", "SI_INFORMTN_SCHEMA", "SPATIAL_CSW_ADMIN_USR", "SPATIAL_WFS_ADMIN_USR", "SYSMAN",
+  "WMSYS", "XDB", "XS$NULL", "APEX_PUBLIC_USER", "FLOWS_FILES", "SCOTT", "HR", "OE", "PM", "SH", "IX", "BI", "TSMSYS", "LBACSYS", "DVSYS", "DVF", "AUDSYS", "GSMADMIN_INTERNAL", "OJVMSYS"];
+export function introspection(query: RowsFn, legacy = false): IntrospectionApi {
     return {
       describeSchema: async (schema) => {
-        const rows = await this.rows(
+        const rows = await query(
           `select c.table_name t, case when v.view_name is null then 'table' else 'view' end k, c.column_name n,
-                  c.data_type || case when c.data_type in ('VARCHAR2','CHAR','NVARCHAR2') then '(' || c.char_length || ')' when c.data_type = 'NUMBER' and c.data_precision is not null then '(' || c.data_precision || case when c.data_scale is not null and c.data_scale <> 0 then ',' || c.data_scale else '' end || ')' else '' end ty, c.nullable nl, c.data_default d,
+                  c.data_type || case when c.data_type in ('VARCHAR2','CHAR','NVARCHAR2') then '(' || c.char_length || ')' when c.data_type = 'RAW' then '(' || c.data_length || ')' when c.data_type = 'NUMBER' and c.data_precision is not null then '(' || c.data_precision || case when c.data_scale is not null and c.data_scale <> 0 then ',' || c.data_scale else '' end || ')' else '' end ty, c.nullable nl, c.data_default d,
                   case when pk.column_name is null then 0 else 1 end pk
            from all_tab_columns c left join all_views v on v.owner = c.owner and v.view_name = c.table_name
            left join (select cc.table_name, cc.column_name from all_cons_columns cc join all_constraints k on k.owner = cc.owner and k.constraint_name = cc.constraint_name
@@ -141,7 +146,7 @@ class OracleConnection implements Connection {
         return [...out.values()];
       },
       foreignKeys: async (schema) => {
-        const rows = await this.rows(
+        const rows = await query(
           `select a.constraint_name n, a.owner fo, a.table_name ft, ac.column_name fc, r.owner ro, r.table_name rt, rc.column_name rcn, ac.position p
            from all_constraints a join all_cons_columns ac on ac.owner = a.owner and ac.constraint_name = a.constraint_name
            join all_constraints r on r.owner = a.r_owner and r.constraint_name = a.r_constraint_name
@@ -156,7 +161,7 @@ class OracleConnection implements Connection {
         return [...out.values()];
       },
       indexes: async (schema) => {
-        const rows = await this.rows(
+        const rows = await query(
           `select i.index_name n, i.table_name t, c.column_name col, i.uniqueness u, c.column_position o,
                   (select count(*) from all_constraints k where k.constraint_type = 'P' and k.owner = i.table_owner and k.index_name = i.index_name) pk
            from all_indexes i join all_ind_columns c on c.index_owner = i.owner and c.index_name = i.index_name
@@ -169,14 +174,24 @@ class OracleConnection implements Connection {
         }
         return [...out.values()];
       },
-      listSchemas: async () => (await this.rows("select username from all_users where oracle_maintained = 'N' order by 1")).map((r) => String(r.USERNAME)),
-      listTables: async (schema) => (await this.rows(
+      synonyms: async (schema) => (await query(
+        `select owner, synonym_name n, table_owner t_owner, table_name t_name from all_synonyms
+         where db_link is null and table_owner is not null and (owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA'))
+           or (owner = 'PUBLIC' and (:s is null or :s = sys_context('USERENV','CURRENT_SCHEMA'))
+               and table_owner in (${legacy ? `select username from all_users where username not in (${LEGACY_SYSTEM_USERS.map((u) => `'${u}'`).join(",")})` : "select username from all_users where oracle_maintained = 'N'"})))
+         order by 2`, { s: schema ?? null }))
+        .map((r): SynonymInfo => ({ schema: String(r.OWNER), name: String(r.N), target: { schema: String(r.T_OWNER), name: String(r.T_NAME) } })),
+      listSchemas: async () => (await query(legacy
+        // Oracle 11g has no ORACLE_MAINTAINED column: leave out the accounts the database creates for itself.
+        ? `select username from all_users where username not in (${LEGACY_SYSTEM_USERS.map((u) => `'${u}'`).join(",")}) and username not like 'APEX\\_%' escape '\\' and username not like 'FLOWS\\_%' escape '\\' order by 1`
+        : "select username from all_users where oracle_maintained = 'N' order by 1")).map((r) => String(r.USERNAME)),
+      listTables: async (schema) => (await query(
         `select owner, table_name n, 'table' k from all_tables where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA'))
          union all select owner, view_name, 'view' from all_views where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA')) order by 2`, { s: schema ?? null }))
         .map((r): TableInfo => ({ schema: String(r.OWNER), name: String(r.N), kind: r.K === "view" ? "view" : "table" })),
       describeTable: async (ref) => {
-        const rows = await this.rows(
-          `select c.column_name n, c.data_type || case when c.data_type in ('VARCHAR2','CHAR','NVARCHAR2') then '(' || c.char_length || ')' when c.data_type = 'NUMBER' and c.data_precision is not null then '(' || c.data_precision || case when c.data_scale is not null and c.data_scale <> 0 then ',' || c.data_scale else '' end || ')' else '' end t,
+        const rows = await query(
+          `select c.column_name n, c.data_type || case when c.data_type in ('VARCHAR2','CHAR','NVARCHAR2') then '(' || c.char_length || ')' when c.data_type = 'RAW' then '(' || c.data_length || ')' when c.data_type = 'NUMBER' and c.data_precision is not null then '(' || c.data_precision || case when c.data_scale is not null and c.data_scale <> 0 then ',' || c.data_scale else '' end || ')' else '' end t,
                   c.nullable nl, c.data_default d,
                   case when pk.column_name is null then 0 else 1 end pk
            from all_tab_columns c
@@ -191,7 +206,21 @@ class OracleConnection implements Connection {
         };
       },
     };
+}
+
+class OracleConnection implements Connection {
+  private state: { readOnly: boolean; inTx: boolean };
+  constructor(private conn: oracledb.Connection, readonly serverInfo: Connection["serverInfo"], readOnly: boolean) { this.state = { readOnly, inTx: false }; }
+  execute(req: ExecuteRequest, signal: AbortSignal) { return run(this.conn, this.state, req, signal); }
+  quoteIdent = quoteIdent;
+  private async rows(sql: string, binds: Record<string, unknown> = {}): Promise<Record<string, unknown>[]> {
+    const previous = this.conn.callTimeout;
+    this.conn.callTimeout = INTROSPECTION_TIMEOUT_MS;
+    try { return (await this.conn.execute(sql, binds as oracledb.BindParameters, { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows as Record<string, unknown>[]; }
+    catch (e) { throw mapError(e); }
+    finally { this.conn.callTimeout = previous; }
   }
+  introspect(): IntrospectionApi { return introspection((sql, binds) => this.rows(sql, binds)); }
   async begin(): Promise<Transaction> {
     this.state.inTx = true;
     const end = () => { this.state.inTx = false; };
@@ -218,11 +247,24 @@ export function connectString(cfg: Record<string, unknown>): string {
 export const oracleDriver: DriverPlugin = {
   ...meta,
   async connect(cfg) {
+    // Older servers (before 12.1) and old password verifiers are out of reach of the Thin mode: the JDBC bridge reaches them.
+    if (cfg.jdbc === true || process.env.RIZOMADB_ORACLE_FORCE_JDBC === "1") return connectJdbc(cfg);
+    try { return await connectThin(cfg); }
+    catch (e) {
+      const legacy = e instanceof DriverError && /NJS-138|NJS-116/.test(String((e.cause as Error | undefined)?.message ?? e.message));
+      if (legacy && jdbcAvailable()) return connectJdbc(cfg);
+      throw e;
+    }
+  },
+};
+
+async function connectThin(cfg: Record<string, unknown>): Promise<Connection> {
     try {
       // Thin mode (pure JS): no Oracle Client installation required.
       const conn = await oracledb.getConnection({
         user: cfg.user as string, password: (cfg.password as string | undefined) ?? "",
-        connectString: connectString(cfg), transportConnectTimeout: 20,
+        // expireTime: a probe every 2 minutes keeps an idle session from being dropped by a firewall or the listener.
+        connectString: connectString(cfg), transportConnectTimeout: 20, expireTime: 2,
       });
       conn.callTimeout = BANNER_TIMEOUT_MS;
       const v = await conn.execute("select banner_full b from v$version fetch first 1 rows only").catch(() => undefined);
@@ -230,7 +272,6 @@ export const oracleDriver: DriverPlugin = {
       const banner = String((v?.rows as unknown[][] | undefined)?.[0]?.[0] ?? conn.oracleServerVersionString ?? "");
       return new OracleConnection(conn, { product: "Oracle Database", version: conn.oracleServerVersionString ?? banner }, !!cfg.readOnly);
     } catch (e) { throw mapError(e); }
-  },
-};
+}
 
 export { quoteIdent };

@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
+import { BUILTIN_ENVIRONMENTS } from "../lib/environments.js";
 import { randomUUID } from "node:crypto";
 import type { JsonSchemaProp } from "@rizomadb/driver-api";
 import type { ConnectionManager } from "../lib/connections.js";
@@ -18,7 +20,7 @@ export async function newConnectionWizard(mgr: ConnectionManager): Promise<strin
   const name = await vscode.window.showInputBox({ title: t("Connection name"), value: driverPick.label, ignoreFocusOut: true, validateInput: (v) => (v.trim() ? undefined : t("Required")) });
   if (!name) return;
   const env = await vscode.window.showQuickPick(
-    [{ label: "dev" }, { label: "staging" }, { label: "prod", description: t("read-only by default") }],
+    BUILTIN_ENVIRONMENTS.map((id) => ({ label: envLabel(id), id, ...(id === "prod" ? { description: t("read-only by default") } : {}) })),
     { title: t("Environment"), ignoreFocusOut: true });
   if (!env) return;
 
@@ -88,7 +90,7 @@ export async function newConnectionWizard(mgr: ConnectionManager): Promise<strin
   }
 
   const id = randomUUID();
-  await mgr.add({ id, name: name.trim(), driver: driverPick.id, environment: env.label, readOnly: false, tags: [], secretKeys, values });
+  await mgr.add({ id, name: name.trim(), driver: driverPick.id, environment: env.id, readOnly: false, tags: [], secretKeys, values });
   try {
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Testing connection…") }, async () => {
       const c = await mgr.connect(id); await c.ping();

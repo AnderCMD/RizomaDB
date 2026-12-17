@@ -25,7 +25,7 @@ env:
   RZ_CASSANDRA_PORT: "9042"
   RZ_TIDB_PORT: "4000"
   # Engines whose containers need a custom command (not possible as a job service); they are covered by local compose runs only.
-  RZ_SKIP_ENGINES: "cockroach,yugabyte,firestore,influxdb3,hydradb,proxies"   # these run in the engines-extra job
+  RZ_SKIP_ENGINES: "cockroach,yugabyte,firestore,influxdb3,hydradb,proxies,oracle11"   # these run in the engines-extra job
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -132,7 +132,7 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: docker compose -f test/compose/docker-compose.yml up -d postgres squid socks5 cockroach yugabyte influxdb3 firestore hydradb
+      - run: docker compose -f test/compose/docker-compose.yml up -d postgres squid socks5 cockroach yugabyte influxdb3 firestore hydradb oracle11
       - name: Wait until every engine answers
         run: |
           c="docker compose -f test/compose/docker-compose.yml"
@@ -145,11 +145,17 @@ jobs:
           wait_for postgres "$c exec -T postgres pg_isready -U postgres"
           wait_for squid "bash -c 'echo > /dev/tcp/127.0.0.1/13129'"
           wait_for socks5 "bash -c 'echo > /dev/tcp/127.0.0.1/11080'"
+          wait_for oracle11 "$c logs oracle11 | grep -q 'DATABASE IS READY TO USE'"
       - run: pnpm --filter @rizomadb/driver-postgres exec vitest run src/cockroach.test.ts src/yugabyte.test.ts
       - run: pnpm --filter @rizomadb/driver-influxdb3 exec vitest run
       - run: pnpm --filter @rizomadb/driver-firestore exec vitest run
       - run: pnpm --filter @rizomadb/driver-hydradb exec vitest run
       - run: pnpm --filter @rizomadb/network exec vitest run src/proxy.real.test.ts
+      - name: Oracle 11g through the bundled JDBC driver (the current Oracle runs in the test job)
+        env: { RZ_SKIP_ENGINES: "oracle" }
+        run: |
+          pnpm --filter @rizomadb/driver-oracle exec vitest run src/jdbc.test.ts
+          pnpm --filter rizomadb-client exec vitest run src/lib/oracleGrid.integration.test.mts
   site:
     # The docs site must build on every change; only main deploys it (pages.yml).
     runs-on: ubuntu-latest

@@ -7,7 +7,7 @@ Every setting of the extension. Open the settings screen with **RizomaDB: Open S
 | Setting | Type | Default | What it does |
 |---|---|---|---|
 | `rizomadb.language` | string (`auto`, `en`, `es`) | `auto` | Language of the RizomaDB screens and messages: `auto` follows the VS Code display language, or force `en` or `es`. Command and setting names always follow VS Code. |
-| `rizomadb.environments` | list | `[]` | Extra environments next to dev, staging and prod, e.g. `{ "name": "qa", "protection": "confirm" }`. Protection: `none`, `confirm` (ask before every write) or `readOnly` (block writes). Add one from the New connection screen too. |
+| `rizomadb.environments` | list | `[]` | Extra environments next to Dev, QA, Staging and Production, e.g. `{ "name": "uat", "protection": "confirm" }`. Protection: `none`, `confirm` (ask before every write) or `readOnly` (block writes). Add one from the New connection screen too. |
 | `rizomadb.format.keywordCase` | string (`upper`, `lower`, `preserve`) | `upper` | Letter case of SQL keywords (`SELECT`, `FROM`…) when you format a query. `preserve` keeps them as you typed them. Indentation always follows the editor: `editor.tabSize` and `editor.insertSpaces` (or `[sql]` overrides and detected indentation). Like every `rizomadb.format.*` setting, it can be set per workspace or inside `"[sql]"`. |
 | `rizomadb.format.dataTypeCase` | string (`upper`, `lower`, `preserve`) | `preserve` | Letter case of data types (`integer`, `varchar`…) when you format a query. |
 | `rizomadb.format.functionCase` | string (`upper`, `lower`, `preserve`) | `preserve` | Letter case of function names (`count`, `coalesce`…) when you format a query. |
@@ -19,15 +19,18 @@ Every setting of the extension. Open the settings screen with **RizomaDB: Open S
 | `rizomadb.format.newlineBeforeSemicolon` | boolean | `false` | Put each statement's closing `;` on a line of its own when you format a query. |
 | `rizomadb.editor.codeLens` | boolean | `true` | Show Run and Explain buttons above each statement in query editors, plus Run all and the connection in use. |
 | `rizomadb.editor.highlightStatement` | boolean | `true` | Highlight the statement under the cursor in query editors. |
+| `rizomadb.editor.productionBand` | boolean | `true` | Mark editors bound to a Production connection with a red band along the left edge, and the connection in the status bar in red. |
 | `rizomadb.explorer.groupByFamily` | boolean | `true` | Group the connections in the tree by engine type (relational, document, key-value…). |
 | `rizomadb.results.location` | string (`bottom`, `full`, `beside`) | `bottom` | Where query results and opened tables appear: `bottom` (lower half under the editor, default), `full` (the whole editor area) or `beside` (next to the editor). |
 | `rizomadb.security.confirmDestructive` | boolean | `true` | Ask for confirmation before destructive statements (DROP, TRUNCATE, UPDATE/DELETE without WHERE). Read-only blocking is never affected by this setting. |
-| `rizomadb.security.prodReadOnlyByDefault` | boolean | `true` | Treat connections tagged `prod` as read-only. |
+| `rizomadb.security.prodReadOnlyByDefault` | boolean | `true` | Treat Production connections as read-only. Each one can still be made editable with the lock button (and back to read-only) when you need to change something. |
 | `rizomadb.query.pageSize` | number | `1000` | Rows loaded per page of query results. "Load more" in the results view fetches the next page on every engine. |
 | `rizomadb.query.keysetPaging` | boolean | `true` | Page tables by their primary key instead of skipping rows. "Load more" then starts right after the last row, so it stays fast on large tables. Opening a table sorts it by its key. SQLite, PostgreSQL, MySQL, SQL Server and Oracle only; other engines and tables without a primary key keep skipping rows. A custom sort in the filter box also keeps skipping rows. |
 | `rizomadb.query.maxRows` | number | `100000` | Maximum rows kept in one result view across all loaded pages. |
 | `rizomadb.query.timeoutSeconds` | number | `0` | Query timeout in seconds (0 = none). |
-| `rizomadb.connections.idleMinutes` | number | `30` | Close a connection nobody has used for this many minutes; it reconnects the next time you use it (0 = never close automatically). |
+| `rizomadb.connections.idleMinutes` | number | `0` | Close a connection nobody has used for this many minutes; it reconnects the next time you use it (0 = never close automatically). |
+| `rizomadb.connections.singleActive` | boolean | `true` | Keep one connection open at a time: opening another closes the rest (one that is running a statement stays open until it ends). Each reconnects the next time you use it. |
+| `rizomadb.oracle.javaPath` | string | *(empty)* | Java runtime used to connect to Oracle Database older than 12.1 (compatibility mode, through the JDBC driver included with RizomaDB). Leave empty to use `JAVA_HOME` or `java` on the `PATH`. Java 8 or later. |
 | `rizomadb.history.enabled` | boolean | `true` | Record executed statements in a local history file (secrets are redacted). |
 | `rizomadb.history.retentionDays` | number | `90` | Days to keep history entries. |
 | `rizomadb.edit.applyImmediately` | boolean | `false` | Save each cell edit as soon as you confirm it, without pressing Apply. On `dev` connections it applies silently; every other environment still asks first, and policies and read-only rules always apply. |

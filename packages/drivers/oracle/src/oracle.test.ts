@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import oracledb from "oracledb";
 import { randomBytes } from "node:crypto";
+import { collect } from "@rizomadb/driver-api";
 import { engineUp, runConformance } from "@rizomadb/driver-api/conformance";
 import { connectString, oracleDriver } from "./index.js";
 
@@ -39,5 +40,19 @@ describe("connecting by SID", () => {
   it.skipIf(!enabled)("connects to a real server by SID (the CDB root, SID FREE)", async () => {
     const c = await oracleDriver.connect({ host: base.host, port: base.port, sid: "FREE", user: "system", password: base.password }, { log() {} });
     try { expect(c.serverInfo.product).toBe("Oracle Database"); await c.ping(); } finally { await c.close(); }
+  });
+});
+
+describe("large objects", () => {
+  it.skipIf(!enabled)("returns CLOB as text and BLOB as bytes, not as stream objects", async () => {
+    const c = await oracleDriver.connect(await freshUser(), { log() {} });
+    const run = (sql: string) => collect(c.execute({ sql }, new AbortController().signal));
+    try {
+      await run("CREATE TABLE lobs (id NUMBER PRIMARY KEY, c CLOB, n NCLOB, b BLOB)");
+      await run("INSERT INTO lobs VALUES (1, 'some text', N'ñandú', HEXTORAW('0A0B'))");
+      const r = await run("SELECT c, n, b FROM lobs");
+      expect(r.rows[0]!.slice(0, 2)).toEqual(["some text", "ñandú"]);
+      expect([...(r.rows[0]![2] as Uint8Array)]).toEqual([10, 11]);
+    } finally { await c.close(); }
   });
 });

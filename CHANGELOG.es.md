@@ -13,6 +13,28 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 
 ## [Sin publicar]
 
+### Añadido
+- **Oracle Database anterior a 12.1 (11g)**: RizomaDB pasa solo a un modo de compatibilidad que usa el driver JDBC Thin de Oracle, incluido en la extensión (`ojdbc8` 19.33, Oracle Free Use Terms), mediante un pequeño proceso Java propio. No se descarga nada ni cambia nada en el servidor; necesita Java 8 o posterior (`rizomadb.oracle.javaPath` para elegir uno). La opción **Conectar con Java (JDBC)** lo fuerza. Probado con Oracle 11g XE.
+- Las tablas de Oracle sin clave primaria ni índice único se editan por **ROWID** (una columna oculta): también con filas duplicadas y columnas LOB.
+- **Sinónimos** de Oracle en el árbol y en el autocompletado.
+- El autocompletado lee un esquema la primera vez que escribes `ESQUEMA.` en servidores donde al principio solo se leen unos pocos.
+- Los filtros de columna admiten operadores: `=`, `!=`, `>`, `>=`, `<`, `<=`, `a..b` (entre), `null`/`!null`; Intro los aplica a toda la tabla en la base de datos.
+- **Contar filas** en el pie de resultados: `COUNT(*)` de toda la tabla o consulta, con los filtros, solo cuando se pide.
+- Las conexiones de Producción se marcan en rojo: una franja en el borde izquierdo del editor, el elemento de la barra de estado y una franja arriba en los resultados (`rizomadb.editor.productionBand`).
+- Los entornos son **Dev, QA, Staging y Producción**; solo Producción es de solo lectura por defecto, y se puede seguir cambiando en ambos sentidos.
+- `rizomadb.connections.singleActive` (activado por defecto) mantiene abierta solo una conexión a base de datos.
+
+### Cambiado
+- Las conexiones ya no se cierran tras 30 minutos sin uso (`rizomadb.connections.idleMinutes` ahora es 0); Oracle envía una sonda cada 2 minutos para que los cortafuegos no corten una sesión inactiva.
+- El botón de filtrar y ordenar funciona en tablas y en consultas de un solo `SELECT`, y pulsar Intro en un filtro de columna busca en toda la tabla en la base de datos.
+- Un `SELECT * FROM tabla …` escrito en el editor se puede editar como una tabla abierta.
+- Los tipos de columna muestran su tamaño (`VARCHAR2(10)`, `NUMBER(10,2)`, `RAW(16)`), las líneas entre filas son más suaves y la línea de la consulta muestra solo la sentencia activa (sin comentarios).
+- Se tradujeron los textos que seguían en inglés en la interfaz en español.
+
+### Corregido
+- Oracle avisaba de que una tabla «no se encontró en el esquema cargado» en tablas de esquemas que no se habían leído.
+- Las columnas CLOB, NCLOB y BLOB de Oracle en una consulta llegaban como objetos de flujo en vez de su contenido.
+
 ## [1.3.0] — 2026-11-14
 
 ### Corregido

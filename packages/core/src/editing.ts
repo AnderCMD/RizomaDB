@@ -14,13 +14,19 @@ export interface EditTarget {
   table: string;
   columns: ColumnDef[];
   /**
-   * How rows are identified when the table has no primary key: a unique index on NOT NULL columns, or the values of
-   * every comparable column ("row"). Either way a statement must match exactly one row, or the whole batch rolls back.
+   * How rows are identified when the table has no primary key: a unique index on NOT NULL columns, Oracle's ROWID
+   * (read as the hidden column ROWID_KEY), or the values of every comparable column ("row"). Whatever the key, a
+   * statement must match exactly one row, or the whole batch rolls back.
    */
-  rowKey?: { columns: string[]; source: "unique" | "row" };
+  rowKey?: { columns: string[]; source: "unique" | "row" | "rowid" };
 }
 
-export type KeySource = "primary" | "unique" | "row";
+export type KeySource = "primary" | "unique" | "row" | "rowid";
+
+/** The result column that carries an Oracle row's address (ROWIDTOCHAR(ROWID)) when rows are edited by it. */
+export const ROWID_KEY = "ROWID";
+/** The key for an Oracle table without a primary key: its ROWID matches one row exactly, LOBs and duplicate rows included. */
+export const rowidKey = (): NonNullable<EditTarget["rowKey"]> => ({ columns: [ROWID_KEY], source: "rowid" });
 
 export interface GeneratedStatement { sql: string; params: Value[]; change: Change; description: string }
 
@@ -98,7 +104,9 @@ export function generate(p: DriverPlugin, t: EditTarget, c: Change): GeneratedSt
   const params: Value[] = [];
   const bind = (v: Value) => { params.push(v); return p.placeholder(params.length); };
   const q = p.quoteIdent;
-  const eq = (col: string, v: Value) => (v === null ? `${q(col)} IS NULL` : `${q(col)} = ${bind(v)}`);
+  const byRowid = keySource(t) === "rowid";
+  // ROWID is a pseudo-column: never quoted, and compared as an address. A row without one (it cannot happen) matches nothing.
+  const eq = (col: string, v: Value) => (byRowid && col === ROWID_KEY ? (v === null ? "1 = 0" : `ROWID = CHARTOROWID(${bind(v)})`) : v === null ? `${q(col)} IS NULL` : `${q(col)} = ${bind(v)}`);
   const target = qualified(p, t);
   if (c.kind === "insert") {
     const cols = Object.keys(c.values);

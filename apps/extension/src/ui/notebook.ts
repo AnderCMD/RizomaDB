@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import { parseNotebook, serializeNotebook, tableHtml } from "../lib/notebookFormat.js";
 import { runStatement } from "../lib/runner.js";
 import { stripLeadingComments } from "../lib/splitter.js";
@@ -55,7 +56,7 @@ export function registerNotebooks(ctx: vscode.ExtensionContext, mgr: ConnectionM
           const out = await runStatement({
             conn, profile, sql: st.text, maxRows: cfg().get<number>("query.maxRows", 10000), signal: ac.signal, policy: policy(), readOnly: mgr.isReadOnly(profile),
             confirmDestructive: cfg().get<boolean>("security.confirmDestructive", true),
-            confirm: async (reason) => (await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", profile.environment.toUpperCase(), profile.name, reason), { modal: true, detail: st.text.slice(0, 500) }, t("Run anyway"))) === t("Run anyway"),
+            confirm: async (reason) => (await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", envLabel(profile.environment), profile.name, reason), { modal: true, detail: st.text.slice(0, 500) }, t("Run anyway"))) === t("Run anyway"),
             onEvent: (e) => {
               if (e.type === "start") cols = e.columns.map((c) => c.name);
               else if (e.type === "rows") rows.push(...e.rows.slice(0, Math.max(0, 1000 - rows.length)).map((r) => r.map(formatValue)));

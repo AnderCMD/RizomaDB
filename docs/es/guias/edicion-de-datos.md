@@ -3,16 +3,16 @@
 # Edición de datos
 
 ## Qué se puede editar
-Un resultado es editable cuando viene de **abrir una tabla** cuyas filas RizomaDB sabe identificar:
+Un resultado es editable cuando viene de **abrir una tabla**, o de una consulta de la forma `SELECT * FROM [esquema.]tabla [WHERE …] [ORDER BY …]`, de una tabla cuyas filas RizomaDB sabe identificar:
 
 | Motor | Las filas se identifican por |
 |---|---|
 | SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, DuckDB | la clave primaria |
 | MongoDB | el `_id` del documento |
 
-**Las tablas sin clave primaria** (SQLite, PostgreSQL, MySQL/MariaDB, SQL Server y Oracle) también se pueden editar, salvo que apagues `rizomadb.edit.withoutPrimaryKey`. Las filas se identifican por un índice único cuyas columnas son todas `NOT NULL` si la tabla lo tiene; si no, por los valores de sus columnas, dejando fuera las que no se comparan con exactitud (coma flotante, fecha/hora, binarias, JSON, XML y objetos grandes). Cada sentencia debe cambiar exactamente una fila: si cambiaría dos filas idénticas, o el motor no dice cuántas cambiaron, se deshace todo el lote y no se cambia nada. Añade una clave primaria para editar filas duplicadas.
+**Las tablas sin clave primaria** (SQLite, PostgreSQL, MySQL/MariaDB, SQL Server y Oracle) también se pueden editar, salvo que apagues `rizomadb.edit.withoutPrimaryKey`. Las filas se identifican por un índice único cuyas columnas son todas `NOT NULL` si la tabla lo tiene; en **Oracle**, si no, por su **ROWID** (una columna oculta que puedes mostrar desde el botón de columnas), que también permite editar filas duplicadas y columnas LOB; en los demás motores, si no, por los valores de sus columnas, dejando fuera las que no se comparan con exactitud (coma flotante, fecha/hora, binarias, JSON, XML y objetos grandes). Cada sentencia debe cambiar exactamente una fila: si cambiaría dos filas idénticas, o el motor no dice cuántas cambiaron, se deshace todo el lote y no se cambia nada. Añade una clave primaria para editar filas duplicadas (Oracle no la necesita: el ROWID las distingue).
 
-Las vistas, las consultas personalizadas, las líneas de consulta que editaste, las columnas enmascaradas y las conexiones de solo lectura **no** son editables; al intentarlo, la rejilla te dice por qué. Cualquier otro motor, incluidas las claves de Redis y Valkey, es de solo lectura en la rejilla (Redis tiene sus propios comandos para eliminar, renombrar y poner caducidad a las claves).
+Las vistas, las demás consultas (uniones, columnas elegidas, agrupaciones), las columnas enmascaradas y las conexiones de solo lectura **no** son editables; al intentarlo, la rejilla te dice por qué. Cualquier otro motor, incluidas las claves de Redis y Valkey, es de solo lectura en la rejilla (Redis tiene sus propios comandos para eliminar, renombrar y poner caducidad a las claves).
 
 ## Cómo
 1. Haz **doble clic** en una celda (o selecciónala y pulsa **Enter** o **F2**, o usa el botón del lápiz). Se abre un cuadro con el valor.
