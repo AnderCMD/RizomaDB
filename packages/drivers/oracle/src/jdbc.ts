@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DriverError, type ColumnInfo, type Connection, type ExecuteRequest, type IntrospectionApi, type ResultEvent, type Transaction, type Value } from "@rizomadb/driver-api";
 import { quoteIdent } from "./meta.js";
-import { introspection, isReadOnlySafe, kindOf, mapError, normalize, typeLabel } from "./index.js";
+import { OUTPUT_ENABLE, OUTPUT_READ, afterStatement, introspection, isReadOnlySafe, kindOf, mapError, normalize, outputText, typeLabel } from "./index.js";
 
 /**
  * Compatibility mode for Oracle servers older than 12.1 (which node-oracledb's Thin mode refuses): a small Java process
@@ -148,7 +148,11 @@ class JdbcConnection implements Connection {
     let open = false;
     try {
       const head = await this.b.request({ op: "exec", sql, params: (req.params ?? []).map(toWire), batch });
-      if (head.done) { yield { type: "done", rowCount: 0, affectedRows: Number(head.affected ?? 0), durationMs: performance.now() - t0 }; return; }
+      if (head.done) {
+        for (const m of await afterStatement(sql, () => this.output(), (q, b) => this.rows(q, b))) yield m;
+        yield { type: "done", rowCount: 0, affectedRows: Number(head.affected ?? 0), durationMs: performance.now() - t0 };
+        return;
+      }
       open = true;
       const raw = head.columns as JdbcCol[];
       const types = raw.map((c) => c.type.toUpperCase());
@@ -164,11 +168,23 @@ class JdbcConnection implements Connection {
       }
       yield { type: "done", rowCount: n, durationMs: performance.now() - t0 };
     } catch (e) {
-      throw signal.aborted ? new DriverError("cancelled", "Query cancelled", { cause: e }) : e;
+      if (signal.aborted) throw new DriverError("cancelled", "Query cancelled", { cause: e });
+      // What a failing block printed before it raised is often the clue to why it failed.
+      if (!open) { const text = await this.output(); if (text) yield { type: "message", text }; }
+      throw e;
     } finally {
       signal.removeEventListener("abort", onAbort);
       if (open) await this.b.request({ op: "closeCursor" }).catch(() => {});
     }
+  }
+
+  /** Pending DBMS_OUTPUT of the session, read in one round trip. */
+  private async output(): Promise<string> {
+    try {
+      const r = await this.b.request({ op: "call", sql: OUTPUT_READ, outs: ["clob", "number"] }, INTROSPECTION_TIMEOUT_MS);
+      const [text, lines] = (r.values as unknown[] | undefined) ?? [];
+      return outputText(text == null ? null : String(text), Number(lines ?? 0));
+    } catch { return ""; }
   }
 
   private async rows(sql: string, binds: Record<string, unknown> = {}): Promise<Record<string, unknown>[]> {
@@ -208,6 +224,7 @@ export async function connectJdbc(cfg: Record<string, unknown>): Promise<Connect
       const t = setTimeout(() => reject(new DriverError("connection", "Oracle did not answer in time.")), CONNECT_TIMEOUT_MS); t.unref?.();
       b.request({ op: "connect", url: jdbcUrl(cfg), user: String(cfg.user ?? ""), password: String(cfg.password ?? "") }).then((x) => { clearTimeout(t); resolve(x); }, (e: unknown) => { clearTimeout(t); reject(e as Error); });
     });
+    await b.request({ op: "exec", sql: OUTPUT_ENABLE }).catch(() => {});
     const major = Number(r.major ?? 0);
     const version = /\d+(\.\d+)+/.exec(String(r.version ?? ""))?.[0] ?? String(r.version ?? "");
     return new JdbcConnection(b, { product: "Oracle Database", version: `${version} (JDBC)` }, !!cfg.readOnly, major > 0 && major < 12);

@@ -3,7 +3,7 @@ import { connectJdbc, jdbcAvailable } from "./jdbc.js";
 import oracledb from "oracledb";
 import {
   DriverError, type ColumnInfo, type Connection, type DriverErrorKind, type DriverPlugin,
-  type ExecuteRequest, type ForeignKey, type IndexInfo, type IntrospectionApi, type ResultEvent, type SynonymInfo, type TableInfo, type Transaction, type Value,
+  type ExecuteRequest, type ForeignKey, type IndexInfo, type IntrospectionApi, type ResultEvent, type RoutineInfo, type SynonymInfo, type TableInfo, type Transaction, type Value,
 } from "@rizomadb/driver-api";
 
 
@@ -75,6 +75,71 @@ export function typeLabel(m: { name?: string; byteSize?: number | undefined; pre
   return base;
 }
 
+/** Turns DBMS_OUTPUT on for the session (unlimited buffer; NULL is accepted since 10g). */
+export const OUTPUT_ENABLE = "begin dbms_output.enable(null); end;";
+/** Most characters of DBMS_OUTPUT kept per statement; the rest is drained so it does not show up after the next one. */
+export const OUTPUT_MAX_CHARS = 200_000;
+/** Reads every pending DBMS_OUTPUT line in one round trip: the text into :o (a CLOB), the number of lines into :n. */
+export const OUTPUT_READ = `declare l varchar2(32767); s integer; b clob; n pls_integer := 0; c pls_integer := 0; k pls_integer;
+begin
+  dbms_lob.createtemporary(b, true);
+  loop
+    dbms_output.get_line(l, s);
+    exit when s <> 0;
+    n := n + 1; k := nvl(length(l), 0) + 1;
+    if c + k <= ${OUTPUT_MAX_CHARS} then dbms_lob.writeappend(b, k, l || chr(10)); c := c + k; end if;
+  end loop;
+  :o := b; :n := n;
+end;`;
+/** The DBMS_OUTPUT text read by OUTPUT_READ, with a note when lines were left out. */
+export function outputText(text: string | null | undefined, lines: number): string {
+  const body = (text ?? "").replace(/\n$/, "");
+  const shown = body ? body.split("\n").length : 0;
+  return lines > shown ? `${body}\n… ${lines - shown} more line(s) of server output were not kept.` : body;
+}
+
+const IDENT = String.raw`(?:"[^"]+"|[A-Za-z][\w$#]*)`;
+const UNIT_RE = new RegExp(String.raw`^create\s+(?:or\s+replace\s+)?(?:(?:non)?editionable\s+)?(procedure|function|package\s+body|package|trigger|type\s+body|type)\s+(${IDENT})(?:\s*\.\s*(${IDENT}))?`, "i");
+const identOf = (s: string) => (s.startsWith('"') ? s.slice(1, -1) : s.toUpperCase());
+/** The stored unit a CREATE statement compiles, if it is one (procedure, function, package, trigger, type). */
+export function compiledUnit(sql: string): { schema?: string; name: string; type: string } | undefined {
+  const s = sql.replace(/^(?:\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/, "");
+  const m = UNIT_RE.exec(s);
+  if (!m) return undefined;
+  const type = m[1]!.toUpperCase().replace(/\s+/g, " ");
+  return m[3] ? { schema: identOf(m[2]!), name: identOf(m[3]), type } : { name: identOf(m[2]!), type };
+}
+/** Oracle creates a unit that does not compile and only warns: read its errors so they are not missed. */
+export async function compileErrors(query: RowsFn, unit: { schema?: string; name: string; type: string }): Promise<{ text: string; level: "info" | "warning" } | undefined> {
+  const rows = await query(
+    `select line, position, text from all_errors where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA')) and name = :n and type = :t order by sequence`,
+    { s: unit.schema ?? null, n: unit.name, t: unit.type });
+  if (!rows.length) return undefined;
+  const errors = rows.some((r) => !/^PLW-/.test(String(r.TEXT ?? "")));
+  const head = `${unit.type} ${unit.name} was created with compilation ${errors ? "errors" : "warnings"}:`;
+  return { text: [head, ...rows.map((r) => `Line ${String(r.LINE)}, column ${String(r.POSITION)}: ${String(r.TEXT ?? "").trim()}`)].join("\n"), level: errors ? "warning" : "info" };
+}
+
+/** What a statement leaves to report besides its result: compilation errors of the unit it created, then its DBMS_OUTPUT. */
+export async function afterStatement(sql: string, output: () => Promise<string>, query: RowsFn): Promise<ResultEvent[]> {
+  const out: ResultEvent[] = [];
+  const unit = compiledUnit(sql);
+  if (unit) { const e = await compileErrors(query, unit).catch(() => undefined); if (e) out.push({ type: "message", text: e.text, level: e.level }); }
+  const text = await output();
+  if (text) out.push({ type: "message", text });
+  return out;
+}
+
+async function thinOutput(conn: oracledb.Connection): Promise<string> {
+  try {
+    const r = await conn.execute(OUTPUT_READ, { o: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: OUTPUT_MAX_CHARS * 4 + 64 }, n: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER } });
+    const b = r.outBinds as { o?: string | null; n?: number | null };
+    return outputText(b.o, Number(b.n ?? 0));
+  } catch { return ""; }
+}
+const thinRows = async (conn: oracledb.Connection, sql: string, binds: Record<string, unknown> = {}) =>
+  ((await conn.execute(sql, binds as oracledb.BindParameters, { outFormat: oracledb.OUT_FORMAT_OBJECT })).rows ?? []) as Record<string, unknown>[];
+
 const bindOf = (v: Value) => (v === null ? { val: null, type: oracledb.STRING } : typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? Buffer.from(v) : typeof v === "object" && !(v instanceof Date) && !Array.isArray(v) ? JSON.stringify((v as { json: unknown }).json) : v);
 
 async function* run(conn: oracledb.Connection, state: { readOnly: boolean; inTx: boolean }, req: ExecuteRequest, signal: AbortSignal): AsyncGenerator<ResultEvent> {
@@ -91,7 +156,11 @@ async function* run(conn: oracledb.Connection, state: { readOnly: boolean; inTx:
   try {
     if (!isQuery(sql)) {
       const r = await conn.execute(sql, binds, { autoCommit: !state.inTx });
-      busy = false; yield { type: "done", rowCount: 0, affectedRows: r.rowsAffected ?? 0, durationMs: performance.now() - t0 }; busy = true;
+      // PL/SQL blocks, calls and DML (through triggers) are what write DBMS_OUTPUT; plain queries are not read for it, to keep them one round trip.
+      const notes = await afterStatement(sql, () => thinOutput(conn), (q, b) => thinRows(conn, q, b));
+      busy = false;
+      for (const m of notes) yield m;
+      yield { type: "done", rowCount: 0, affectedRows: r.rowsAffected ?? 0, durationMs: performance.now() - t0 }; busy = true;
       return;
     }
     const stream = conn.queryStream(sql, binds, { fetchArraySize: Math.min(batch, 1000), outFormat: oracledb.OUT_FORMAT_ARRAY, fetchTypeHandler });
@@ -113,7 +182,11 @@ async function* run(conn: oracledb.Connection, state: { readOnly: boolean; inTx:
     if (buf.length) { busy = false; yield { type: "rows", rows: buf }; busy = true; }
     busy = false; yield { type: "done", rowCount: n, durationMs: performance.now() - t0 }; busy = true;
   } catch (e) {
-    throw signal.aborted ? new DriverError("cancelled", "Query cancelled", { cause: e }) : mapError(e);
+    if (signal.aborted) throw new DriverError("cancelled", "Query cancelled", { cause: e });
+    // What a failing block printed before it raised is often the clue to why it failed.
+    const text = await thinOutput(conn);
+    if (text) { busy = false; yield { type: "message", text }; }
+    throw mapError(e);
   } finally {
     finished = true;
     signal.removeEventListener("abort", onAbort);
@@ -181,6 +254,38 @@ export function introspection(query: RowsFn, legacy = false): IntrospectionApi {
                and table_owner in (${legacy ? `select username from all_users where username not in (${LEGACY_SYSTEM_USERS.map((u) => `'${u}'`).join(",")})` : "select username from all_users where oracle_maintained = 'N'"})))
          order by 2`, { s: schema ?? null }))
         .map((r): SynonymInfo => ({ schema: String(r.OWNER), name: String(r.N), target: { schema: String(r.T_OWNER), name: String(r.T_NAME) } })),
+      estimateRows: async (ref) => {
+        const r = await query(`select num_rows n from all_tables where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA')) and table_name = :t`, { s: ref.schema ?? null, t: ref.name });
+        return r[0]?.N == null ? undefined : Number(r[0].N);
+      },
+      routines: async (schema) => {
+        const rows = await query(
+          `select object_name n, object_type t, status st from all_objects where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA'))
+           and object_type in ('PROCEDURE','FUNCTION','PACKAGE','PACKAGE BODY') order by 1, 2`, { s: schema ?? null });
+        const out = new Map<string, RoutineInfo>();
+        for (const r of rows) {
+          const type = String(r.T) === "PACKAGE BODY" ? "package" : String(r.T).toLowerCase() as RoutineInfo["type"], key = `${type}:${String(r.N)}`;
+          const prev = out.get(key);
+          // A package is shown once; it is valid only when its specification and its body both are.
+          out.set(key, { ...(schema ? { schema } : {}), name: String(r.N), type, valid: (prev?.valid ?? true) && r.ST === "VALID" });
+        }
+        return [...out.values()];
+      },
+      routineSource: async (ref) => {
+        const parts: string[] = [];
+        for (const type of ref.type === "package" ? ["PACKAGE", "PACKAGE BODY"] : [ref.type.toUpperCase()]) {
+          const rows = await query(
+            `select text from all_source where owner = coalesce(:s, sys_context('USERENV','CURRENT_SCHEMA')) and name = :n and type = :t order by line`,
+            { s: ref.schema ?? null, n: ref.name, t: type });
+          if (!rows.length) continue;
+          let text = rows.map((r) => String(r.TEXT ?? "")).join("").replace(/\s+$/, "");
+          // ALL_SOURCE keeps the name as it was written; qualify it so running the script recreates the unit in its own schema.
+          if (ref.schema) text = text.replace(/^(\s*(?:procedure|function|package\s+body|package)\s+)((?:"[^"]+"|[A-Za-z][\w$#]*))(?!\s*\.)/i, (_m, head: string, name: string) => `${head}${quoteIdent(ref.schema!)}.${name}`);
+          parts.push(`CREATE OR REPLACE ${text}\n/`);
+        }
+        if (!parts.length) throw new DriverError("unknown", `Source not found: ${ref.name}`);
+        return `${parts.join("\n\n")}\n`;
+      },
       listSchemas: async () => (await query(legacy
         // Oracle 11g has no ORACLE_MAINTAINED column: leave out the accounts the database creates for itself.
         ? `select username from all_users where username not in (${LEGACY_SYSTEM_USERS.map((u) => `'${u}'`).join(",")}) and username not like 'APEX\\_%' escape '\\' and username not like 'FLOWS\\_%' escape '\\' order by 1`
@@ -267,6 +372,7 @@ async function connectThin(cfg: Record<string, unknown>): Promise<Connection> {
         connectString: connectString(cfg), transportConnectTimeout: 20, expireTime: 2,
       });
       conn.callTimeout = BANNER_TIMEOUT_MS;
+      await conn.execute(OUTPUT_ENABLE).catch(() => {});
       const v = await conn.execute("select banner_full b from v$version fetch first 1 rows only").catch(() => undefined);
       conn.callTimeout = 0;
       const banner = String((v?.rows as unknown[][] | undefined)?.[0]?.[0] ?? conn.oracleServerVersionString ?? "");

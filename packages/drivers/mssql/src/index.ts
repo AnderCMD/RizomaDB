@@ -188,6 +188,12 @@ class MssqlConnection implements Connection {
         return [...out.values()];
       },
       listSchemas: async () => (await this.rows("select name from sys.schemas where name not in ('sys','INFORMATION_SCHEMA','guest') and name not like 'db[_]%' order by 1")).map((r) => String(r.name)),
+      estimateRows: async (ref) => {
+        const r = await this.rows(
+          "select sum(p.rows) n from sys.partitions p join sys.objects o on o.object_id = p.object_id join sys.schemas s on s.schema_id = o.schema_id where o.type = 'U' and s.name = coalesce(@p1, schema_name()) and o.name = @p2 and p.index_id in (0, 1)",
+          [ref.schema ?? null, ref.name]);
+        return r[0]?.n == null ? undefined : Number(r[0].n);
+      },
       listTables: async (schema) => (await this.rows(
         "select s.name sn, o.name n, o.type t from sys.objects o join sys.schemas s on s.schema_id = o.schema_id where o.type in ('U','V') and s.name = coalesce(@p1, schema_name()) order by 2", [schema ?? null]))
         .map((r): TableInfo => ({ schema: String(r.sn), name: String(r.n), kind: r.t === "V" ? "view" : "table" })),

@@ -9,11 +9,19 @@
 
 English · [Español](CHANGELOG.es.md)
 
-All notable changes are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/). Nothing has been published yet.
+All notable changes are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-17
+
 ### Added
+- Oracle **DBMS_OUTPUT**: what a PL/SQL block prints appears in a **Messages** panel above the results (also when the block then fails), in Thin and in JDBC mode. Up to 200,000 characters per statement are kept.
+- Oracle **compilation errors**: creating a procedure, function, package, trigger or type that does not compile shows its errors with line and column in the Messages panel.
+- Oracle **procedures, functions and packages** in the connection tree, with the ones that do not compile marked; **Open Source** opens their code (`CREATE OR REPLACE …`) in an editor bound to that connection.
+- Messages that engines report beside a result (Oracle output, notes from Firestore, InfluxDB and DynamoDB) now reach the results panel and notebook cells; they were dropped before.
+- An **approximate row count** of an opened table, from the engine's statistics, in the results footer (`≈ N in the table`) on PostgreSQL, MySQL, SQL Server and Oracle; **Count rows** still gives the exact number.
+- More column filter operators: `=a|b|c` (one of), `!=a|b` (none of), `!text` (does not contain) and `%` patterns (`ab%` starts with ab, `%ab` ends with it). `_` and `%` in a plain contains filter are literal.
 - **Oracle Database older than 12.1 (11g)**: RizomaDB switches by itself to a compatibility mode that uses Oracle's JDBC Thin driver, shipped inside the extension (`ojdbc8` 19.33, Oracle Free Use Terms), through a small Java process of its own. Nothing is downloaded and nothing changes on the server; it needs Java 8 or later (`rizomadb.oracle.javaPath` to choose one). A **Connect through Java (JDBC)** option forces it. Tested against Oracle 11g XE.
 - Oracle tables without a primary key or unique index are edited by **ROWID** (a hidden column): duplicate rows and LOB columns included.
 - Oracle **synonyms** in the tree and in completion.
@@ -34,6 +42,7 @@ All notable changes are listed here, newest first. The format follows [Keep a Ch
 ### Fixed
 - Oracle warned that a table "was not found in the loaded schema" for tables of schemas that were not read.
 - Oracle CLOB, NCLOB and BLOB columns of a query came back as stream objects instead of their content.
+- Test images without a fixed version (HydraDB, Squid, the SOCKS5 proxy, the Firestore emulator, SQL Server `2022-latest`) are pinned by digest, so an upstream push cannot break CI.
 
 ## [1.3.0] — 2026-11-14
 

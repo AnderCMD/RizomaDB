@@ -28,7 +28,7 @@ import { seal, unseal, SealedCatalogError, MIN_PASSPHRASE } from "./lib/encrypte
 import { readOnlyUserScript, supportsReadOnlyUser, ReadOnlyUserError } from "./lib/readOnlyUser.js";
 import { customEnvironmentPolicy } from "./lib/environments.js";
 import { databaseOf } from "./lib/connectionInfo.js";
-import { friendly, friendlyReasons } from "./ui/driverMessages.js";
+import { friendly, friendlyReasons, serverMessage } from "./ui/driverMessages.js";
 import { asSource, buildTableQuery, columnCondition, countQuery, filterKindOf, singleTableOf, withRowid, wrappable } from "./lib/tableQuery.js";
 import { keysetOrder, keysetStatement, keysetSupported, lastKey, type KeysetKey } from "./lib/keysetPaging.js";
 import { registerEditorTools } from "./ui/editorTools.js";
@@ -532,6 +532,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
         const loaded = skip + e.rowCount, capped = e.truncated && loaded >= cap;
         if (lastRun) lastRun.loaded = loaded;
         results.post({ v: 1, ...e, rowCount: e.affectedRows !== undefined ? e.rowCount : loaded, more: e.truncated && !capped, capped, next: Math.max(0, Math.min(pageSize, cap - loaded)) });
+      } else if (e.type === "message") {
+        // A PL/SQL block prints before it reports "done": open an empty result first so the messages have somewhere to go.
+        if (!columnsSeen) { columnsSeen = true; results.post({ v: 1, type: "start", title, sql: "", columns: [] }); }
+        results.post({ v: 1, type: "output", text: serverMessage(e.text, e.level).slice(0, 250_000), ...(e.level ? { level: e.level } : {}) });
       } else {
         if (!columnsSeen) results.post({ v: 1, type: "start", title, sql: "", columns: [] });
         results.post({ v: 1, type: "error", kind: e.kind, message: friendly(e.message), ...(e.position !== undefined ? { position: e.position } : {}) });
@@ -616,6 +620,19 @@ export async function activate(ctx: vscode.ExtensionContext) {
     await vscode.window.showTextDocument(doc);
     if (id) await ctx.workspaceState.update(`doc:${doc.uri.toString()}`, id);
     refreshStatus();
+  });
+  reg("rizomadb.openSource", async (n?: Node) => {
+    if (!n || n.kind !== "routine") return;
+    try {
+      const conn = await mgr.connect(n.profile.id);
+      const src = await conn.introspect().routineSource?.({ ...(n.schema ? { schema: n.schema } : {}), name: n.name, type: n.type });
+      if (!src) return;
+      // Bound to the connection it came from, so running it (Ctrl/Cmd+Enter) recompiles the unit there.
+      const doc = await vscode.workspace.openTextDocument({ language: "sql", content: src });
+      await ctx.workspaceState.update(`doc:${doc.uri.toString()}`, n.profile.id);
+      await vscode.window.showTextDocument(doc, { preview: false });
+      refreshStatus();
+    } catch (e) { void vscode.window.showErrorMessage(t("RizomaDB: {0}", friendly((e as Error).message))); }
   });
   reg("rizomadb.selectConnection", async () => {
     const d = editorDoc();
@@ -718,6 +735,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const open = byRowid ? buildTableQuery({ driver: profile.driver, quoted: name, schema: n.schema, name: n.name, where: "", order: "", limit, rowid: true })
       : keyset ? buildTableQuery({ driver: profile.driver, quoted: name, schema: n.schema, name: n.name, where: "", order: keysetOrder(keyset.keys), limit }) : plugin.openCommand ? plugin.openCommand({ ...(n.schema ? { schema: n.schema } : {}), name: n.name }, limit) : plugin.selectTop(name, limit);
     await execute(profile.id, open, n.name, edit, undefined, ref, keyset ? { skip: 0, keyset } : undefined);
+    // The statistics give a row count at once, without reading the table; "Count rows" still gives the exact one.
+    if (!n.isView) void conn.introspect().estimateRows?.({ name: n.name, ...(n.schema ? { schema: n.schema } : {}) }).then((c) => {
+      if (c !== undefined && lastRun?.id === profile.id && lastRun.table?.name === n.name && !lastRun.filter?.where) results.post({ v: 1, type: "rowCount", count: String(c), estimate: true });
+    }, () => {});
     if (!edit) notice("info", n.isView ? t("Views are read-only.") : mgr.isReadOnly(profile) ? t("Read-only connection: editing is disabled.") : t("This table has no primary key, so its rows cannot be edited safely."));
     else if (edit.target.rowKey?.source === "row") notice("info", t("This table has no primary key: rows are matched by their values, and an edit that would change more than one row is refused."));
     else if (byRowid) notice("info", t("This table has no primary key: rows are identified by their ROWID (a hidden column)."));

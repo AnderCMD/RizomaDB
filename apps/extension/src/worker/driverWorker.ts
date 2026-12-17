@@ -79,6 +79,10 @@ process.on("message", async (m: Request) => {
       else if (m.method === "rollback") { await (t as Transaction).rollback(); targets.delete(m.target); }
       // Synonyms exist in Oracle only: other engines have none to list.
       else if (m.method === "synonyms" && !(t as Connection).introspect().synonyms) result = [];
+      // Stored code is listed for Oracle only.
+      else if (m.method === "routines" && !(t as Connection).introspect().routines) result = [];
+      // Engines without table statistics simply have no estimate.
+      else if (m.method === "estimateRows" && !(t as Connection).introspect().estimateRows) result = undefined;
       else result = await (((t as Connection).introspect()) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[m.method]!(...m.args);
       send({ id: m.id, ok: true, result });
     }

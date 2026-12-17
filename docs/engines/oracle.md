@@ -19,6 +19,13 @@ The Thin mode reaches Oracle Database 12.1 and later. When a server answers that
 ## Capabilities
 Same as PostgreSQL; EXPLAIN via PLAN_TABLE. Synonyms are listed in the tree (a **Synonyms** group per schema: the schema's own, plus public synonyms of user schemas under the current one) and completed like the tables they name.
 
+## PL/SQL: output, compilation errors and stored code
+* **DBMS_OUTPUT** is enabled for every session (`dbms_output.enable(null)`). After each statement that is not a query, and after one that fails, RizomaDB reads the pending lines in one round trip and shows them in the results' **Messages** panel. Up to 200,000 characters are kept per statement; the panel says how many lines were left out.
+* **Compilation errors**: after `CREATE … PROCEDURE | FUNCTION | PACKAGE [BODY] | TRIGGER | TYPE [BODY]`, RizomaDB reads `ALL_ERRORS` for that unit and lists each error with its line and column. Oracle itself only says "created with compilation errors".
+* **Stored code in the tree**: each schema has **Procedures**, **Functions** and **Packages** groups (from `ALL_OBJECTS`); a unit that does not compile is marked *invalid* (a package when its spec or body is). **Open Source** builds `CREATE OR REPLACE …` from `ALL_SOURCE` (a package gives its spec and its body, each ended by `/`), in an editor bound to the connection, so running it recompiles the unit.
+
+All three are tested against Oracle Free 23ai in Thin mode and through JDBC, and against Oracle 11g XE (`packages/drivers/oracle/src/plsql.test.ts`). Triggers and types are compiled and checked but not listed in the tree.
+
 ## Editing tables without a primary key
 A unique index on `NOT NULL` columns identifies rows when there is one; otherwise RizomaDB edits by **ROWID**: the grid reads `ROWIDTOCHAR(ROWID)` as a hidden column named `ROWID`, and each change is `… WHERE ROWID = CHARTOROWID(:n)`. That reaches one row exactly, also with duplicate rows and LOB columns; a row deleted meanwhile is reported as a conflict and nothing is applied. Tested against Oracle Free 23ai in `packages/core/src/editing.test.ts`.
 

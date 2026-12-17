@@ -37,3 +37,18 @@ describe.skipIf(!enabled)("postgres value mapping", () => {
     await c.close();
   });
 });
+
+describe.skipIf(!enabled)("row estimate", () => {
+  it("reads the planner's statistics, and has none for a table never analyzed", async () => {
+    const c = await postgresDriver.connect(await freshDb(), { log() {} });
+    const run = (sql: string) => collect(c.execute({ sql }, new AbortController().signal));
+    try {
+      await run("CREATE TABLE est (id int)");
+      expect(await c.introspect().estimateRows!({ name: "est" })).toBeUndefined();
+      await run("INSERT INTO est SELECT g FROM generate_series(1, 500) g");
+      await run("ANALYZE est");
+      expect(await c.introspect().estimateRows!({ name: "est" })).toBe(500);
+      expect(await c.introspect().estimateRows!({ schema: "public", name: "nope" })).toBeUndefined();
+    } finally { await c.close(); }
+  });
+});

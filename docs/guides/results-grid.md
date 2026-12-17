@@ -11,7 +11,8 @@ Opening a table or running a query shows the rows in a grid built for exploring.
 4. **Filter bar** (tables and single-`SELECT` queries of the supported engines): filter and order in the database. The button is hidden where it does not apply.
 5. **Toolbar**: find, filters per column, show/hide columns, record panel, compact rows, copy, save, run again, shortcuts.
 6. **Edit bar** (editable results): edit, add row, delete, undo, redo, review SQL, discard, **Apply**.
-7. **Grid**, then a **footer** with the row count (and **Count rows**, for the total in the database), time and statistics of the selected column. Results of a **Production** connection have a red band along the top.
+7. **Messages** (only when there are some): what the server printed beside the result, such as Oracle `DBMS_OUTPUT` or compilation errors. It can be copied or hidden, and it is cleared by the next run.
+8. **Grid**, then a **footer** with the row count (and **Count rows**, for the total in the database), time and statistics of the selected column. Results of a **Production** connection have a red band along the top.
 
 ## The query line
 The line shows only the active statement: comments and blank lines are left out (optimizer hints such as `/*+ … */` stay), and that is also what runs and what the history keeps. Comments inside stored code (a procedure, a trigger) are kept. Change the text and press the play button or **Ctrl/⌘+Enter** to run it; **Esc** puts the original back. Edited text is a **new query**: its result is editable only when it still reads one table whole (`SELECT * FROM table …`). If you have pending edits you are asked before they are discarded. Unchanged text just re-runs the table view. The other two buttons copy the query or open it in a normal editor.
@@ -23,7 +24,10 @@ The **filters per column** narrow the rows already loaded as you type. On SQL en
 
 | You type | Keeps the rows where the column… |
 |---|---|
-| `abc` | contains `abc` (case-insensitive where the engine allows it) |
+| `abc` | contains `abc` (case-insensitive where the engine allows it); `_` and `%` are plain characters here |
+| `!abc` | does not contain `abc` (empty cells are kept) |
+| `ab%`, `%ab`, `a%b` | matches the pattern: `%` stands for any text, so `ab%` starts with `ab` and `%ab` ends with it; `!ab%` leaves those out |
+| `=a\|b\|c`, `!=a\|b` | is one of the values / none of them (`IN` / `NOT IN`) |
 | `=abc`, `!=abc` (or `<>abc`) | is exactly / is not `abc` |
 | `>10`, `>=10`, `<10`, `<=10` | compares with the value: numbers as numbers, `2024-01-31` (optionally with a time) as a date on date columns, the rest as text |
 | `10..20` | is between both values, both included |
@@ -32,7 +36,7 @@ The **filters per column** narrow the rows already loaded as you type. On SQL en
 The same operators apply to the rows already loaded. A large text or binary column (an Oracle CLOB, for example) can be searched but not compared.
 
 ## Counting rows
-The footer's **Count rows** button runs `SELECT COUNT(*)` over the whole table or query in the database, with the filter applied, and shows the total. It runs only when you press it (a count can be slow on a big table), through the same connection and policy as your statements.
+When you open a table on PostgreSQL, MySQL, SQL Server or Oracle, the footer first shows an **approximate** count, `≈ N in the table`, read from the engine's table statistics (`pg_class.reltuples`, `information_schema.tables.table_rows`, `sys.partitions`, `ALL_TABLES.NUM_ROWS`) without reading the table. Statistics can be out of date, and a table never analyzed has none, so nothing is shown then. The footer's **Count rows** button runs `SELECT COUNT(*)` over the whole table or query in the database, with the filter applied, and shows the total. It runs only when you press it (a count can be slow on a big table), through the same connection and policy as your statements.
 
 For tables, a bar under the query line changes the statement itself, so paging and editing keep working:
 

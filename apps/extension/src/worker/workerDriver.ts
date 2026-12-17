@@ -113,7 +113,7 @@ class WorkerConnection implements Connection {
   }
 
   introspect(): IntrospectionApi {
-    const call = <T>(method: "listSchemas" | "listTables" | "describeTable" | "describeSchema" | "foreignKeys" | "indexes" | "synonyms", ...args: unknown[]) => this.rpc<T>({ op: "call", target: this.target, method, args });
+    const call = <T>(method: "listSchemas" | "listTables" | "describeTable" | "describeSchema" | "foreignKeys" | "indexes" | "synonyms" | "routines" | "routineSource" | "estimateRows", ...args: unknown[]) => this.rpc<T>({ op: "call", target: this.target, method, args });
     return {
       listSchemas: () => call("listSchemas"),
       listTables: (s) => call("listTables", s),
@@ -122,6 +122,9 @@ class WorkerConnection implements Connection {
       foreignKeys: (s) => call("foreignKeys", s),
       indexes: (s) => call("indexes", s),
       synonyms: (s) => call("synonyms", s),
+      routines: (s) => call("routines", s),
+      routineSource: (r) => call("routineSource", r),
+      estimateRows: (r) => call("estimateRows", r),
     };
   }
 

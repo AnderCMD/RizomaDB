@@ -357,3 +357,12 @@ button.engine-card .logo.bare { margin: 0 2px; }
 .tbrow #toolbar .grow { display: none; }
 #status { white-space: nowrap; }
 .connect-form fieldset > .ib { justify-self: start; }
+/* Messages the server reported beside the result (DBMS_OUTPUT, compilation errors). */
+#output { margin: 6px 14px 10px; border: 1px solid var(--rz-border); border-radius: 10px; background: var(--vscode-textCodeBlock-background, transparent); }
+#output[hidden] { display: none; }
+#output.warn { border-color: var(--vscode-editorWarning-foreground); border-left-width: 3px; }
+#output .output-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; }
+#output .output-head .grow { flex: 1; }
+#output .output-count { color: var(--rz-muted); }
+#output .output-text { margin: 0; padding: 4px 12px 10px; max-height: 30vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
+#output .output-text:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; border-radius: 6px; }

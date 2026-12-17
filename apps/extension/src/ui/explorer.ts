@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { envLabel } from "../lib/envLabel.js";
 import type { ConnectionManager } from "../lib/connections.js";
 import type { ConnectionProfile } from "@rizomadb/core";
-import type { SynonymInfo, TableInfo } from "@rizomadb/driver-api";
+import type { RoutineInfo, SynonymInfo, TableInfo } from "@rizomadb/driver-api";
 import { t } from "../i18n.js";
 import { ENGINES, FAMILY_ORDER, type EngineFamily } from "../engineCatalog.js";
 import { ENGINE_LOGOS } from "../engineLogos.js";
@@ -14,7 +14,8 @@ export type Node =
   | { kind: "group"; family: EngineFamily; profiles: ConnectionProfile[] }
   | { kind: "connection"; profile: ConnectionProfile }
   | { kind: "schema"; profile: ConnectionProfile; schema: string }
-  | { kind: "category"; profile: ConnectionProfile; schema?: string; views: boolean; items: TableInfo[]; synonyms?: SynonymInfo[] }
+  | { kind: "category"; profile: ConnectionProfile; schema?: string; views: boolean; items: TableInfo[]; synonyms?: SynonymInfo[]; routines?: RoutineInfo[]; routineType?: RoutineInfo["type"] }
+  | { kind: "routine"; profile: ConnectionProfile; schema?: string; name: string; type: RoutineInfo["type"]; valid: boolean }
   /** `alias`: the synonym this node was reached through (schema and name are then those of the table it names). */
   | { kind: "table"; profile: ConnectionProfile; schema?: string; name: string; isView: boolean; alias?: string }
   | { kind: "column"; label: string; detail: string; pk: boolean };
@@ -32,6 +33,9 @@ const familyColor: Record<EngineFamily, string> = { relational: "charts.blue", a
 const objectsLabel = (driver: string) => ({
   mongodb: t("Collections"), firestore: t("Collections"), redis: t("Keys"), elasticsearch: t("Indices"), neo4j: t("Labels"), influxdb: t("Measurements"),
 } as Record<string, string>)[driver] ?? t("Tables");
+
+const routinesLabel = (type: RoutineInfo["type"]) => ({ procedure: t("Procedures"), function: t("Functions"), package: t("Packages") })[type];
+const routineIcon = (type: RoutineInfo["type"]) => ({ procedure: "symbol-method", function: "symbol-function", package: "package" })[type];
 
 /** The engine entry a profile was created from (remembered in a tag), or the first one that uses its driver. */
 export function engineOf(p: ConnectionProfile) {
@@ -101,6 +105,21 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
       const it = new vscode.TreeItem(n.schema, vscode.TreeItemCollapsibleState.Collapsed);
       it.iconPath = new vscode.ThemeIcon("database"); it.contextValue = "schema"; return it;
     }
+    if (n.kind === "category" && n.routines) {
+      const it = new vscode.TreeItem(routinesLabel(n.routineType!), vscode.TreeItemCollapsibleState.Collapsed);
+      const bad = n.routines.filter((r) => !r.valid).length;
+      it.description = bad ? `(${n.routines.length}, ${t("{0} invalid", bad)})` : `(${n.routines.length})`;
+      it.iconPath = new vscode.ThemeIcon(routineIcon(n.routineType!), new vscode.ThemeColor("charts.orange"));
+      it.contextValue = "category"; return it;
+    }
+    if (n.kind === "routine") {
+      const it = new vscode.TreeItem(n.name, vscode.TreeItemCollapsibleState.None);
+      it.iconPath = new vscode.ThemeIcon(routineIcon(n.type), n.valid ? undefined : new vscode.ThemeColor("list.errorForeground"));
+      if (!n.valid) { it.description = t("invalid"); it.tooltip = t("{0} does not compile: open it to see and fix its source", n.name); }
+      it.contextValue = "routine";
+      it.command = { command: "rizomadb.openSource", title: t("Open Source"), arguments: [n] };
+      return it;
+    }
     if (n.kind === "category") {
       const it = new vscode.TreeItem(n.synonyms ? t("Synonyms") : n.views ? t("Views") : objectsLabel(n.profile.driver), vscode.TreeItemCollapsibleState.Collapsed);
       it.description = `(${n.synonyms?.length ?? n.items.length})`;
@@ -127,7 +146,8 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
     }
     if (n.kind === "group") return n.profiles.map((profile) => ({ kind: "connection", profile }));
     try {
-      if (n.kind === "column") return [];
+      if (n.kind === "column" || n.kind === "routine") return [];
+      if (n.kind === "category" && n.routines) return n.routines.map((r): Node => ({ kind: "routine", profile: n.profile, ...(n.schema ? { schema: n.schema } : {}), name: r.name, type: r.type, valid: r.valid }));
       if (n.kind === "category") {
         // A database with tens of thousands of tables would freeze the window while the tree is built: show a first slice and say how to reach the rest.
         const shown = n.synonyms
@@ -153,7 +173,13 @@ export class Explorer implements vscode.TreeDataProvider<Node> {
         const mk = (items: TableInfo[], isViews: boolean): Node => ({ kind: "category", profile: n.profile, ...(schema ? { schema } : {}), views: isViews, items });
         // Only Oracle has synonyms; a dictionary that refuses to list them leaves the rest of the tree intact.
         const synonyms = n.profile.driver === "oracle" ? await conn.introspect().synonyms?.(schema).catch(() => []) ?? [] : [];
-        return [mk(tables, false), ...(views.length ? [mk(views, true)] : []), ...(synonyms.length ? [{ kind: "category" as const, profile: n.profile, ...(schema ? { schema } : {}), views: false, items: [], synonyms }] : [])];
+        // Stored code (Oracle): one group per kind that has any.
+        const routines = n.profile.driver === "oracle" ? await conn.introspect().routines?.(schema).catch(() => []) ?? [] : [];
+        const code = (["procedure", "function", "package"] as const).flatMap((type) => {
+          const of = routines.filter((r) => r.type === type);
+          return of.length ? [{ kind: "category" as const, profile: n.profile, ...(schema ? { schema } : {}), views: false, items: [], routines: of, routineType: type }] : [];
+        });
+        return [mk(tables, false), ...(views.length ? [mk(views, true)] : []), ...(synonyms.length ? [{ kind: "category" as const, profile: n.profile, ...(schema ? { schema } : {}), views: false, items: [], synonyms }] : []), ...code];
       };
       if (n.kind === "connection") {
         if (driver.capabilities.schemas) return remember((await conn.introspect().listSchemas()).map((schema) => ({ kind: "schema", profile: n.profile, schema })));

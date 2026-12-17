@@ -11,7 +11,8 @@ Abrir una tabla o ejecutar una consulta muestra las filas en una rejilla hecha p
 4. **Barra de filtro** (tablas y consultas de un solo `SELECT` de los motores soportados): filtra y ordena en la base de datos. El botón se oculta donde no aplica.
 5. **Barra de herramientas**: buscar, filtros por columna, mostrar/ocultar columnas, panel de registro, filas compactas, copiar, guardar, ejecutar de nuevo, atajos.
 6. **Barra de edición** (resultados editables): editar, agregar fila, eliminar, deshacer, rehacer, revisar SQL, descartar, **Aplicar**.
-7. **La rejilla**, y un **pie** con el número de filas (y **Contar filas**, para el total en la base de datos), el tiempo y estadísticas de la columna seleccionada. Los resultados de una conexión de **Producción** llevan una franja roja arriba.
+7. **Mensajes** (solo cuando los hay): lo que el servidor imprimió junto al resultado, como el `DBMS_OUTPUT` de Oracle o los errores de compilación. Se pueden copiar u ocultar, y se borran con la siguiente ejecución.
+8. **La rejilla**, y un **pie** con el número de filas (y **Contar filas**, para el total en la base de datos), el tiempo y estadísticas de la columna seleccionada. Los resultados de una conexión de **Producción** llevan una franja roja arriba.
 
 ## La línea de consulta
 La línea muestra solo la sentencia activa: se quitan los comentarios y las líneas en blanco (los *hints* del optimizador como `/*+ … */` se mantienen), y eso es también lo que se ejecuta y lo que guarda el historial. Los comentarios dentro de código almacenado (un procedimiento, un disparador) se conservan. Cambia el texto y pulsa el botón de reproducir o **Ctrl/⌘+Enter** para ejecutarla; **Esc** devuelve el original. El texto editado es una **consulta nueva**: su resultado solo es editable si sigue leyendo una tabla entera (`SELECT * FROM tabla …`). Si tienes ediciones pendientes se te pregunta antes de descartarlas. El texto sin cambios solo vuelve a ejecutar la vista de la tabla. Los otros dos botones copian la consulta o la abren en un editor normal.
@@ -23,7 +24,10 @@ Los **filtros por columna** reducen las filas ya cargadas mientras escribes. En 
 
 | Escribes | Conserva las filas en que la columna… |
 |---|---|
-| `abc` | contiene `abc` (sin distinguir mayúsculas donde el motor lo permite) |
+| `abc` | contiene `abc` (sin distinguir mayúsculas donde el motor lo permite); aquí `_` y `%` son caracteres normales |
+| `!abc` | no contiene `abc` (las celdas vacías se mantienen) |
+| `ab%`, `%ab`, `a%b` | encaja con el patrón: `%` es cualquier texto, así que `ab%` empieza por `ab` y `%ab` termina en `ab`; `!ab%` los excluye |
+| `=a\|b\|c`, `!=a\|b` | es uno de los valores / ninguno de ellos (`IN` / `NOT IN`) |
 | `=abc`, `!=abc` (o `<>abc`) | es exactamente / no es `abc` |
 | `>10`, `>=10`, `<10`, `<=10` | se compara con el valor: los números como números, `2024-01-31` (con hora opcional) como fecha en columnas de fecha, el resto como texto |
 | `10..20` | está entre ambos valores, ambos incluidos |
@@ -32,7 +36,7 @@ Los **filtros por columna** reducen las filas ya cargadas mientras escribes. En 
 Los mismos operadores valen para las filas ya cargadas. Una columna de texto largo o binaria (un CLOB de Oracle, por ejemplo) se puede buscar pero no comparar.
 
 ## Contar filas
-El botón **Contar filas** del pie ejecuta `SELECT COUNT(*)` sobre toda la tabla o consulta en la base de datos, con el filtro aplicado, y muestra el total. Solo se ejecuta cuando lo pulsas (un recuento puede ser lento en una tabla grande), por la misma conexión y política que tus sentencias.
+Al abrir una tabla en PostgreSQL, MySQL, SQL Server u Oracle, el pie muestra primero un número **aproximado**, `≈ N en la tabla`, tomado de las estadísticas de la tabla del motor (`pg_class.reltuples`, `information_schema.tables.table_rows`, `sys.partitions`, `ALL_TABLES.NUM_ROWS`) sin leer la tabla. Las estadísticas pueden estar desactualizadas, y una tabla nunca analizada no tiene, así que entonces no se muestra nada. El botón **Contar filas** del pie ejecuta `SELECT COUNT(*)` sobre toda la tabla o consulta en la base de datos, con el filtro aplicado, y muestra el total. Solo se ejecuta cuando lo pulsas (un recuento puede ser lento en una tabla grande), por la misma conexión y política que tus sentencias.
 
 Para las tablas, una barra bajo la línea de consulta cambia la propia sentencia, así que la paginación y la edición siguen funcionando:
 

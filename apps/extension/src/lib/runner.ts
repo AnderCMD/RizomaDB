@@ -5,7 +5,8 @@ export type RunEvent =
   | { type: "start"; sql: string; columns: ColumnInfo[] }
   | { type: "rows"; rows: Value[][] }
   | { type: "done"; rowCount: number; affectedRows?: number; durationMs: number; truncated: boolean }
-  | { type: "error"; kind: string; message: string; position?: number };
+  | { type: "error"; kind: string; message: string; position?: number }
+  | { type: "message"; text: string; level?: "info" | "warning" };
 
 export interface RunOptions {
   /** Rows to read and drop before the first one shown: how the next page of a result is reached on every engine. */
@@ -72,6 +73,7 @@ export async function runStatement(o: RunOptions): Promise<RunOutcome> {
       if (step.done) break;
       const ev = step.value;
       if (ev.type === "columns") o.onEvent({ type: "start", sql: o.sql, columns: ev.columns });
+      else if (ev.type === "message") o.onEvent({ type: "message", text: ev.text, ...(ev.level ? { level: ev.level } : {}) });
       else if (ev.type === "rows") {
         let batch = ev.rows;
         if (toSkip > 0) { const drop = Math.min(toSkip, batch.length); batch = batch.slice(drop); toSkip -= drop; }

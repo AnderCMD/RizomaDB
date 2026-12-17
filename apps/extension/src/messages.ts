@@ -28,8 +28,11 @@ export const HostToWebview = z.discriminatedUnion("type", [
     referencedBy: z.array(z.object({ name: z.string(), table: z.string(), schema: z.optional(z.string()), columns: z.array(z.string()), refColumns: z.array(z.string()) })),
     ddl: z.string() }),
   z.object({ v: z.literal(1), type: z.literal("notice"), level: z.enum(["error", "info"]), text: z.string() }),
+  /** Text the server reported beside the result (Oracle DBMS_OUTPUT, compilation errors, engine notes). */
+  z.object({ v: z.literal(1), type: z.literal("output"), text: z.string().check(z.maxLength(250_000)), level: z.optional(z.enum(["info", "warning"])) }),
   /** The total of COUNT(*) over the grid's source, as text (it can exceed 2^53); null when counting failed. */
-  z.object({ v: z.literal(1), type: z.literal("rowCount"), count: z.nullable(z.string().check(z.maxLength(40))) }),
+  /** `estimate`: taken from the engine's table statistics, not counted. */
+  z.object({ v: z.literal(1), type: z.literal("rowCount"), count: z.nullable(z.string().check(z.maxLength(40))), estimate: z.optional(z.boolean()) }),
 ]);
 export type HostToWebview = z.infer<typeof HostToWebview>;
 

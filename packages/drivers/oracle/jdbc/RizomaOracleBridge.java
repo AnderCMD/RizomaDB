@@ -130,6 +130,30 @@ public final class RizomaOracleBridge {
         send(r);
         return;
       }
+      case "call": {
+        // A PL/SQL block whose binds are all OUT, in the order they appear: each entry of "outs" is "clob" or "number".
+        List<Object> outs = (List<Object>) m.getOrDefault("outs", Collections.emptyList());
+        try (CallableStatement cs = conn.prepareCall(str(m.get("sql")))) {
+          for (int i = 0; i < outs.size(); i++) cs.registerOutParameter(i + 1, "clob".equals(outs.get(i)) ? Types.CLOB : Types.NUMERIC);
+          running = cs;
+          try { cs.execute(); } finally { running = null; }
+          List<Object> values = new ArrayList<>();
+          for (int i = 0; i < outs.size(); i++) {
+            if ("clob".equals(outs.get(i))) {
+              Clob c = cs.getClob(i + 1);
+              values.add(c == null ? null : c.getSubString(1, (int) c.length()));
+              if (c != null) c.free();
+            } else {
+              BigDecimal d = cs.getBigDecimal(i + 1);
+              values.add(d == null ? null : d.toPlainString());
+            }
+          }
+          Map<String, Object> r = reply(id);
+          r.put("values", values);
+          send(r);
+        }
+        return;
+      }
       case "fetch": fetch(id, ((Number) m.getOrDefault("batch", 500)).intValue()); return;
       case "closeCursor": closeCursor(); send(reply(id)); return;
       case "autoCommit": conn.setAutoCommit(Boolean.TRUE.equals(m.get("value"))); send(reply(id)); return;

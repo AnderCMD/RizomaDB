@@ -171,6 +171,12 @@ class PgConnection implements Connection {
          where s.nspname = coalesce($1, current_schema()) and t.relkind in ('r','p') order by t.relname, i.relname`, [schema ?? null]))
         .map((r): IndexInfo => ({ name: r.n, ...(schema ? { schema } : {}), table: r.tn, columns: r.cols ?? [], unique: r.u, primary: r.p })),
       listSchemas: async () => (await q("select nspname from pg_namespace where nspname not like 'pg\\_%' and nspname <> 'information_schema' order by 1")).map((r) => r.nspname as string),
+      // reltuples is -1 for a table never vacuumed or analyzed (PostgreSQL 14+), 0 before that: both mean "unknown" for an empty-looking table.
+      estimateRows: async (ref) => {
+        const r = await q("select c.reltuples::float8 n, c.relpages p from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = coalesce($1, current_schema()) and c.relname = $2 and c.relkind in ('r','p','m')", [ref.schema ?? null, ref.name]);
+        const n = Number(r[0]?.n ?? -1), pages = Number(r[0]?.p ?? 0);
+        return n < 0 || (n === 0 && pages === 0) ? undefined : Math.round(n);
+      },
       listTables: async (schema) => (await q(
         "select table_schema, table_name, table_type from information_schema.tables where table_schema = coalesce($1, current_schema()) order by 2", [schema ?? null]))
         .map((r): TableInfo => ({ schema: r.table_schema, name: r.table_name, kind: r.table_type === "VIEW" ? "view" : "table" })),

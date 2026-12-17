@@ -19,6 +19,13 @@ El modo Thin llega a Oracle Database 12.1 y posteriores. Cuando un servidor resp
 ## Capacidades
 Igual que PostgreSQL; EXPLAIN mediante PLAN_TABLE. Los sinónimos aparecen en el árbol (un grupo **Sinónimos** por esquema: los del propio esquema y, bajo el esquema actual, los públicos que apuntan a esquemas de usuario) y se autocompletan como las tablas a las que apuntan.
 
+## PL/SQL: salida, errores de compilación y código almacenado
+* **DBMS_OUTPUT** se activa en cada sesión (`dbms_output.enable(null)`). Después de cada sentencia que no es una consulta, y después de una que falla, RizomaDB lee las líneas pendientes en un solo viaje y las muestra en el panel de **Mensajes** de los resultados. Se conservan hasta 200.000 caracteres por sentencia; el panel indica cuántas líneas quedaron fuera.
+* **Errores de compilación**: tras `CREATE … PROCEDURE | FUNCTION | PACKAGE [BODY] | TRIGGER | TYPE [BODY]`, RizomaDB lee `ALL_ERRORS` de esa unidad y lista cada error con su línea y columna. Oracle por sí solo solo dice «creado con errores de compilación».
+* **Código almacenado en el árbol**: cada esquema tiene grupos de **Procedimientos**, **Funciones** y **Paquetes** (de `ALL_OBJECTS`); una unidad que no compila se marca como *no válida* (un paquete, cuando su especificación o su cuerpo no compila). **Abrir el código fuente** construye `CREATE OR REPLACE …` a partir de `ALL_SOURCE` (un paquete da su especificación y su cuerpo, cada uno terminado en `/`), en un editor vinculado a la conexión, así que ejecutarlo recompila la unidad.
+
+Las tres cosas están probadas con Oracle Free 23ai en modo Thin y mediante JDBC, y con Oracle 11g XE (`packages/drivers/oracle/src/plsql.test.ts`). Los triggers y los tipos se compilan y se revisan, pero no aparecen en el árbol.
+
 ## Editar tablas sin clave primaria
 Si hay un índice único sobre columnas `NOT NULL`, identifica las filas; si no, RizomaDB edita por **ROWID**: la rejilla lee `ROWIDTOCHAR(ROWID)` como una columna oculta llamada `ROWID`, y cada cambio es `… WHERE ROWID = CHARTOROWID(:n)`. Eso alcanza exactamente una fila, también con filas duplicadas y columnas LOB; una fila borrada entretanto se informa como conflicto y no se aplica nada. Probado con Oracle Free 23ai en `packages/core/src/editing.test.ts`.
 

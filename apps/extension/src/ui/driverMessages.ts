@@ -158,3 +158,14 @@ export function friendly(message: string): string {
 
 /** Risk reasons arrive joined with "; ". */
 export const friendlyReasons = (reason: string): string => reason.split("; ").map(friendly).join("; ");
+
+/** A server message is mostly the user's own text (DBMS_OUTPUT): only the lines a driver wrote around it are translated. */
+export function serverMessage(text: string, level?: "info" | "warning"): string {
+  let s = text.replace(/\n… (\d+) more line\(s\) of server output were not kept\.$/, (_m, n: string) => `\n${t("… {0} more line(s) of server output were not kept.", n)}`);
+  if (level) {
+    s = s.replace(/^(PROCEDURE|FUNCTION|PACKAGE BODY|PACKAGE|TRIGGER|TYPE BODY|TYPE) (.+) was created with compilation (errors|warnings):/,
+      (_m, type: string, name: string, kind: string) => (kind === "errors" ? t("{0} {1} was created with compilation errors:", type, name) : t("{0} {1} was created with compilation warnings:", type, name)))
+      .replace(/^Line (\d+), column (\d+): /gm, (_m, line: string, col: string) => t("Line {0}, column {1}: ", line, col));
+  }
+  return s;
+}

@@ -9,6 +9,7 @@
   "cmd.runSelection": "Ejecutar selección",
   "cmd.cancelQuery": "Cancelar consulta en curso",
   "cmd.openTable": "Abrir datos de la tabla",
+  "cmd.openSource": "Abrir el código fuente",
   "cmd.openHistory": "Abrir historial de consultas",
   "cmd.toggleReadOnly": "Alternar solo lectura",
   "cmd.buildQuery": "Construir una consulta…",

@@ -132,22 +132,30 @@ export function columnCondition(driver: string, col: string, nativeType: string,
     if (f.op === "empty") return text ? `(${col} IS NULL OR ${col} = '')` : `${col} IS NULL`;
     return text ? `(${col} IS NOT NULL AND ${col} <> '')` : `${col} IS NOT NULL`;
   }
-  if (f.op === "contains") {
-    const raw = f.value, pat = lit(`%${raw}%`);
-    switch (driver) {
-      case "postgres": return `CAST(${col} AS TEXT) ILIKE ${pat}`;
-      case "duckdb": return `CAST(${col} AS VARCHAR) ILIKE ${pat}`;
-      case "mysql": return `CAST(${col} AS CHAR) LIKE ${pat}`;
-      case "sqlite": return `CAST(${col} AS TEXT) LIKE ${pat}`;
-      case "mssql": return `CAST(${col} AS NVARCHAR(MAX)) LIKE ${pat}`;
-      case "clickhouse": return `positionCaseInsensitiveUTF8(toString(${col}), ${lit(raw)}) > 0`;
-      case "trino": return `lower(CAST(${col} AS VARCHAR)) LIKE lower(${pat})`;
-      default: {
-        if (lob) return `DBMS_LOB.INSTR(${col}, ${lit(raw)}) > 0`;
-        if (/^(DATE|TIMESTAMP)/.test(t)) return `TO_CHAR(${col}, 'YYYY-MM-DD HH24:MI:SS') LIKE ${pat}`;
-        return `UPPER(TO_CHAR(${col})) LIKE UPPER(${pat})`;
+  if (f.op === "contains" || f.op === "notContains" || f.op === "like" || f.op === "notLike") {
+    const raw = f.value, pattern = f.op === "contains" || f.op === "notContains";
+    // The typed text is literal; only a pattern's % is a wildcard. Every engine here takes \ as the escape character.
+    const special = pattern ? /[\\_%]/g : /[\\_]/g, needs = special.test(raw);
+    const escaped = needs ? raw.replace(special, "\\$&") : raw;
+    const pat = lit(pattern ? `%${escaped}%` : escaped), esc = needs && driver !== "clickhouse" ? ` ESCAPE ${lit("\\")}` : "";
+    const match = ((): string => {
+      switch (driver) {
+        case "postgres": return `CAST(${col} AS TEXT) ILIKE ${pat}${esc}`;
+        case "duckdb": return `CAST(${col} AS VARCHAR) ILIKE ${pat}${esc}`;
+        case "mysql": return `CAST(${col} AS CHAR) LIKE ${pat}${esc}`;
+        case "sqlite": return `CAST(${col} AS TEXT) LIKE ${pat}${esc}`;
+        case "mssql": return `CAST(${col} AS NVARCHAR(MAX)) LIKE ${pat}${esc}`;
+        case "clickhouse": return pattern ? `positionCaseInsensitiveUTF8(toString(${col}), ${lit(raw)}) > 0` : `ilike(toString(${col}), ${pat})`;
+        case "trino": return `lower(CAST(${col} AS VARCHAR)) LIKE lower(${pat})${esc}`;
+        default: {
+          if (lob) return pattern ? `DBMS_LOB.INSTR(${col}, ${lit(raw)}) > 0` : `${col} LIKE ${pat}${esc}`;
+          if (/^(DATE|TIMESTAMP)/.test(t)) return `TO_CHAR(${col}, 'YYYY-MM-DD HH24:MI:SS') LIKE ${pat}${esc}`;
+          return `UPPER(TO_CHAR(${col})) LIKE UPPER(${pat})${esc}`;
+        }
       }
-    }
+    })();
+    // The grid keeps NULL in "does not contain" (it reads as the text null), so the database does too.
+    return f.op === "contains" || f.op === "like" ? match : `(${col} IS NULL OR NOT (${match}))`;
   }
   if (lob) throw new FilterError("A large text or binary column can only be searched, not compared");
   // A value the column's type can read: a number stays a number, a date becomes the engine's date, the rest is text.
@@ -162,6 +170,7 @@ export function columnCondition(driver: string, col: string, nativeType: string,
     return lit(v);
   };
   if (f.op === "between") return `${col} BETWEEN ${value(f.from)} AND ${value(f.to)}`;
+  if (f.op === "in" || f.op === "notIn") return `${col} ${f.op === "in" ? "IN" : "NOT IN"} (${f.values.map(value).join(", ")})`;
   const c = f as Extract<ColumnFilter, { value: string }>;
   return `${col} ${c.op === "!=" ? "<>" : c.op} ${value(c.value)}`;
 }

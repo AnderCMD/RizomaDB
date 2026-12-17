@@ -68,7 +68,10 @@ describe("filtering a query in the database", () => {
     expect(columnCondition("oracle", '"D"', "DATE", "2024-01")).toBe(`TO_CHAR("D", 'YYYY-MM-DD HH24:MI:SS') LIKE '%2024-01%'`);
     expect(columnCondition("oracle", '"C"', "CLOB", "x")).toBe(`DBMS_LOB.INSTR("C", 'x') > 0`);
     expect(columnCondition("postgres", '"n"', "integer", "NULL")).toBe('"n" IS NULL');
-    expect(columnCondition("mysql", "`n`", "varchar", "a\\b")).toBe("CAST(`n` AS CHAR) LIKE '%a\\\\b%'");
+    expect(columnCondition("mysql", "`n`", "varchar", "a\\b")).toBe("CAST(`n` AS CHAR) LIKE '%a\\\\\\\\b%' ESCAPE '\\\\'");
+    // _ and % typed in a contains filter are literal, not wildcards.
+    expect(columnCondition("postgres", '"n"', "text", "a_b")).toBe(`CAST("n" AS TEXT) ILIKE '%a\\_b%' ESCAPE '\\'`);
+    expect(columnCondition("postgres", '"n"', "text", "a_b%")).toBe(`CAST("n" AS TEXT) ILIKE 'a\\_b%' ESCAPE '\\'`);
     expect(columnCondition("mssql", "[n]", "nvarchar", "x")).toBe("CAST([n] AS NVARCHAR(MAX)) LIKE N'%x%'");
     expect(() => columnCondition("mongodb", "n", "", "x")).toThrow(FilterError);
   });
@@ -95,6 +98,12 @@ describe("column filter operators", () => {
     expect(columnCondition("postgres", '"d"', "timestamp", "2024-01-01..2024-02-01 12:00")).toBe(`"d" BETWEEN '2024-01-01 00:00:00' AND '2024-02-01 12:00:00'`);
     expect(columnCondition("trino", "d", "date", "<2024-01-01")).toBe(`d < CAST('2024-01-01 00:00:00' AS TIMESTAMP)`);
     expect(columnCondition("mssql", "[n]", "nvarchar(5)", "=a'b")).toBe(`[n] = N'a''b'`);
+    expect(columnCondition("oracle", '"N"', "NUMBER", "=1|2|3")).toBe('"N" IN (1, 2, 3)');
+    expect(columnCondition("mssql", "[c]", "nvarchar(5)", "!=a|b")).toBe("[c] NOT IN (N'a', N'b')");
+    expect(columnCondition("oracle", '"C"', "VARCHAR2(10)", "AB%")).toBe(`UPPER(TO_CHAR("C")) LIKE UPPER('AB%')`);
+    expect(columnCondition("oracle", '"C"', "VARCHAR2(10)", "TT_%")).toBe(`UPPER(TO_CHAR("C")) LIKE UPPER('TT\\_%') ESCAPE '\\'`);
+    expect(columnCondition("postgres", '"c"', "text", "!abc")).toBe(`("c" IS NULL OR NOT (CAST("c" AS TEXT) ILIKE '%abc%'))`);
+    expect(columnCondition("clickhouse", "c", "String", "a%")).toBe("ilike(toString(c), 'a%')");
     // A number typed against a text column stays text: '10' is not 10 for a VARCHAR.
     expect(columnCondition("mysql", "`c`", "varchar(10)", ">10")).toBe("`c` > '10'");
   });

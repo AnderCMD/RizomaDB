@@ -9,6 +9,7 @@
   "cmd.runSelection": "Run Selection",
   "cmd.cancelQuery": "Cancel Running Query",
   "cmd.openTable": "Open Table Data",
+  "cmd.openSource": "Open Source",
   "cmd.openHistory": "Open Query History",
   "cmd.toggleReadOnly": "Toggle Read-Only",
   "cmd.buildQuery": "Build a Query…",
