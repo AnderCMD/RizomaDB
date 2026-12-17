@@ -1,3 +1,4 @@
+# Images without a fixed version tag are pinned by digest, so an upstream push cannot change what CI tests (2026-12-17).
 services:
   postgres:
     image: postgres:17
@@ -12,7 +13,7 @@ services:
     environment: { MARIADB_ROOT_PASSWORD: rizoma_test }
     ports: ["33070:3306"]
   mssql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
     platform: linux/amd64
     environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Rizoma_test1" , MSSQL_MEMORY_LIMIT_MB: "1536" }
     ports: ["14339:1433"]
@@ -65,7 +66,7 @@ services:
     environment: { MAX_HEAP_SIZE: 512M, HEAP_NEWSIZE: 128M, CASSANDRA_DC: dc1 }
     ports: ["19042:9042"]
   firestore:
-    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators@sha256:251582418010371747954e87cec86e89fffcc8742cb69b27b8273e3323499c53
     command: ["gcloud", "emulators", "firestore", "start", "--host-port=0.0.0.0:8080", "--project=rizoma-test"]
     ports: ["18080:8080"]
   cockroach:
@@ -91,7 +92,7 @@ services:
     command: ["bin/yugabyted", "start", "--background=false", "--advertise_address=127.0.0.1", "--tserver_flags=memory_limit_hard_bytes=1610612736,pgsql_proxy_bind_address=0.0.0.0:5433", "--master_flags=memory_limit_hard_bytes=536870912"]
     ports: ["15433:5433"]
   hydradb:
-    image: ghcr.io/hydra-db/hydradb:latest
+    image: ghcr.io/hydra-db/hydradb:latest@sha256:dad3ed19f3dd4ceb8d2e304a6e2bcc23259faef107aabbfd04c0d93b9caf5ae7
     environment:
       CLOUD_PROVIDER: local
       LOCAL_PATH: /tmp/graph
@@ -101,10 +102,10 @@ services:
     volumes: ["./hydradb-auth-token:/run/hydradb-auth-token:ro"]
     ports: ["18443:8443", "19090:9090"]
   squid:
-    image: ubuntu/squid:latest
+    image: ubuntu/squid:latest@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
     volumes: ["./squid.conf:/etc/squid/squid.conf:ro", "./squid.passwd:/etc/squid/squid.passwd:ro"]
     ports: ["13128:3128", "13129:3129"]
   socks5:
-    image: serjs/go-socks5-proxy
+    image: serjs/go-socks5-proxy:latest@sha256:0af522996f402c03ecd985a87997158eabeb28935365e3a384df37eafcf740ea
     environment: { PROXY_USER: rizoma, PROXY_PASSWORD: rizoma_test }
     ports: ["11080:1080"]

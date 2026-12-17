@@ -2,7 +2,7 @@
 
 # HydraDB
 
-**Estado:** experimental (se muestra con una insignia Experimental). **Nivel:** 2 · **Versiones probadas:** `ghcr.io/hydra-db/hydradb:latest` (imagen del 2026-12-15, registros de HydraDB 0.1.x, API de consultas HTTP `v1`), un solo nodo, sin cifrar. Otras versiones, clústeres y despliegues con TLS **no están probados**.
+**Estado:** experimental (se muestra con una insignia Experimental). **Nivel:** 2 · **Versiones probadas:** `ghcr.io/hydra-db/hydradb:latest` (imagen del 2026-12-15, fijada en la CI por el digest `sha256:dad3ed19…`, registros de HydraDB 0.1.x, API de consultas HTTP `v1`), un solo nodo, sin cifrar. Otras versiones, clústeres y despliegues con TLS **no están probados**.
 
 HydraDB es una base de datos de grafos sobre almacenamiento de objetos que habla OpenCypher por Bolt y por una API de consultas HTTP ([github.com/hydra-db/hydradb](https://github.com/hydra-db/hydradb), AGPL-3.0). No hay que confundirla con Hydra, el almacén de datos basado en Postgres.
 
