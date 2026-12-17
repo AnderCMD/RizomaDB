@@ -8,9 +8,9 @@ const Col = z.object({ name: z.string(), nativeType: z.string(), kind: z.string(
 const Cell = z.nullable(z.string());
 
 export const HostToWebview = z.discriminatedUnion("type", [
-  z.object({ v: z.literal(1), type: z.literal("start"), title: z.string(), sql: z.string(), columns: z.array(Col), editable: z.optional(z.boolean()), append: z.optional(z.boolean()), table: z.optional(z.object({ name: z.string(), schema: z.optional(z.string()), alter: z.boolean(), filter: z.optional(z.object({ kind: z.enum(["sql", "mongo", "es", "cypher"]), where: z.string(), order: z.string() })) })),
+  z.object({ v: z.literal(1), type: z.literal("start"), title: z.string(), sql: z.string(), columns: z.array(Col), editable: z.optional(z.boolean()), append: z.optional(z.boolean()), filter: z.optional(z.object({ kind: z.literal("sql"), where: z.string(), order: z.string() })), table: z.optional(z.object({ name: z.string(), schema: z.optional(z.string()), alter: z.boolean(), filter: z.optional(z.object({ kind: z.enum(["sql", "mongo", "es", "cypher"]), where: z.string(), order: z.string() })) })),
     connection: z.optional(z.object({ name: z.string(), environment: z.string(), key: z.string(), color: z.string(), fg: z.string(), mark: z.string(), logo: z.optional(z.object({ bg: z.string(), vb: z.string().check(z.maxLength(40)), shapes: z.array(Shape).check(z.maxLength(60)), wordmark: z.optional(z.boolean()) })) })),
-    flags: z.optional(z.object({ pk: z.array(z.string()), required: z.array(z.string()) })) }),
+    flags: z.optional(z.object({ pk: z.array(z.string()), required: z.array(z.string()), hidden: z.optional(z.array(z.string().check(z.maxLength(200))).check(z.maxLength(10))) })) }),
   z.object({ v: z.literal(1), type: z.literal("rows"), rows: z.array(z.array(Cell)) }),
   z.object({ v: z.literal(1), type: z.literal("done"), rowCount: z.number(), affectedRows: z.optional(z.number()), durationMs: z.number(), truncated: z.boolean(), more: z.optional(z.boolean()), capped: z.optional(z.boolean()), next: z.optional(z.number()) }),
   z.object({ v: z.literal(1), type: z.literal("error"), kind: z.string(), message: z.string(), position: z.optional(z.number()) }),
@@ -28,6 +28,11 @@ export const HostToWebview = z.discriminatedUnion("type", [
     referencedBy: z.array(z.object({ name: z.string(), table: z.string(), schema: z.optional(z.string()), columns: z.array(z.string()), refColumns: z.array(z.string()) })),
     ddl: z.string() }),
   z.object({ v: z.literal(1), type: z.literal("notice"), level: z.enum(["error", "info"]), text: z.string() }),
+  /** Text the server reported beside the result (Oracle DBMS_OUTPUT, compilation errors, engine notes). */
+  z.object({ v: z.literal(1), type: z.literal("output"), text: z.string().check(z.maxLength(250_000)), level: z.optional(z.enum(["info", "warning"])) }),
+  /** The total of COUNT(*) over the grid's source, as text (it can exceed 2^53); null when counting failed. */
+  /** `estimate`: taken from the engine's table statistics, not counted. */
+  z.object({ v: z.literal(1), type: z.literal("rowCount"), count: z.nullable(z.string().check(z.maxLength(40))), estimate: z.optional(z.boolean()) }),
 ]);
 export type HostToWebview = z.infer<typeof HostToWebview>;
 
@@ -41,7 +46,10 @@ export const WebviewToHost = z.discriminatedUnion("type", [
   z.object({ v: z.literal(1), type: z.literal("refresh") }),
   z.object({ v: z.literal(1), type: z.literal("loadMore"), mode: z.enum(["page", "all"]) }),
   z.object({ v: z.literal(1), type: z.literal("openSql") }),
+  z.object({ v: z.literal(1), type: z.literal("countRows") }),
   z.object({ v: z.literal(1), type: z.literal("filterTable"), where: z.string().check(z.maxLength(2000)), order: z.string().check(z.maxLength(500)) }),
+  z.object({ v: z.literal(1), type: z.literal("filterColumns"), where: z.string().check(z.maxLength(2000)), order: z.string().check(z.maxLength(500)),
+    filters: z.array(z.object({ name: z.string().check(z.maxLength(256)), nativeType: z.string().check(z.maxLength(128)), text: z.string().check(z.maxLength(500)) })).check(z.maxLength(500)) }),
   z.object({ v: z.literal(1), type: z.literal("runSql"), sql: z.string().check(z.maxLength(200_000)) }),
   z.object({ v: z.literal(1), type: z.literal("openText"), text: z.string().check(z.maxLength(500_000)) }),
   z.object({ v: z.literal(1), type: z.literal("loadProperties") }),

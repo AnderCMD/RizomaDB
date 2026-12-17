@@ -1,9 +1,10 @@
 import * as vscode from "vscode";
+import { envLabel } from "./lib/envLabel.js";
 import { join } from "node:path";
-import { applyChanges, AuditLog, chooseRowKey, builtInPolicy, decideEffective, mergePolicies, EditError, featureEnabled, generate, type EditTarget, type EffectivePolicy, type SecretStore } from "@rizomadb/core";
+import { applyChanges, AuditLog, chooseRowKey, builtInPolicy, decideEffective, mergePolicies, EditError, featureEnabled, generate, rowidKey, type EditTarget, type EffectivePolicy, type SecretStore } from "@rizomadb/core";
 import { loadPolicy } from "./lib/policyFiles.js";
 import { loadCatalog } from "./lib/catalog.js";
-import type { ColumnDef, ColumnInfo, Value } from "@rizomadb/driver-api";
+import { collect, type ColumnDef, type ColumnInfo, type Value } from "@rizomadb/driver-api";
 import { ConnectionManager, type DriverRegistry, type TunnelFactory } from "./lib/connections.js";
 import { runStatement, type RunEvent } from "./lib/runner.js";
 import { History } from "./lib/history.js";
@@ -27,8 +28,8 @@ import { seal, unseal, SealedCatalogError, MIN_PASSPHRASE } from "./lib/encrypte
 import { readOnlyUserScript, supportsReadOnlyUser, ReadOnlyUserError } from "./lib/readOnlyUser.js";
 import { customEnvironmentPolicy } from "./lib/environments.js";
 import { databaseOf } from "./lib/connectionInfo.js";
-import { friendly, friendlyReasons } from "./ui/driverMessages.js";
-import { buildTableQuery, filterKindOf, FilterError } from "./lib/tableQuery.js";
+import { friendly, friendlyReasons, serverMessage } from "./ui/driverMessages.js";
+import { asSource, buildTableQuery, columnCondition, countQuery, filterKindOf, singleTableOf, withRowid, wrappable } from "./lib/tableQuery.js";
 import { keysetOrder, keysetStatement, keysetSupported, lastKey, type KeysetKey } from "./lib/keysetPaging.js";
 import { registerEditorTools } from "./ui/editorTools.js";
 import { statementRanges } from "./lib/statements.js";
@@ -50,7 +51,7 @@ import { registerAiCommands } from "./ui/aiCommands.js";
 import { registerMcpProvider } from "./ui/mcpProvider.js";
 import { registerImportWizard } from "./ui/importWizard.js";
 import { SchemaCache, DIALECT_OF } from "./lib/schemaCache.js";
-import { bindParameters, explain, findParameters } from "@rizomadb/sql";
+import { bindParameters, explain, findParameters, stripComments } from "@rizomadb/sql";
 import { createWriteStream } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -189,10 +190,13 @@ export async function activate(ctx: vscode.ExtensionContext) {
   };
   explorer.activeId = activeId;
   let running: AbortController | undefined;
-  type TableRef = { schema?: string; name: string; isView?: boolean };
+  /** `types`: the column types as the dictionary writes them (VARCHAR2(10)), shown in the header instead of the bare driver type. */
+  type TableRef = { schema?: string; name: string; isView?: boolean; types?: Record<string, string> };
+  /** The filter applied to the grid; `base` is the user's own query, filtered by reading it as a subquery. */
+  type GridFilter = { where: string; order: string; base?: string };
   /** Keyset paging of a table: the key columns, and the key of the last row loaded (undefined = continue by skipping rows). */
   type KeysetState = { keys: KeysetKey[]; last?: Value[] };
-  let lastRun: { id: string; sql: string; title: string; edit?: { target: EditTarget } | undefined; params?: Value[] | undefined; table?: TableRef | undefined; loaded?: number; filter?: { where: string; order: string } | undefined; keyset?: KeysetState | undefined } | undefined;
+  let lastRun: { id: string; sql: string; title: string; edit?: { target: EditTarget } | undefined; params?: Value[] | undefined; table?: TableRef | undefined; loaded?: number; filter?: GridFilter | undefined; keyset?: KeysetState | undefined } | undefined;
   let lastRaw: Value[][] = [];
   let session: { s: TableSession; profileId: string; refresh: () => Promise<unknown> } | undefined;
   const results = new ResultsPanel(ctx, (m) => void onWebviewMessage(m));
@@ -233,17 +237,42 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.commands.executeCommand("rizomadb.openTable", { kind: "table", profile: p, ...(m.schema ? { schema: m.schema } : {}), name: m.name, isView: false });
       return;
     }
-    if (m.type === "filterTable") {
-      const run = lastRun; const p = run && mgr.get(run.id); if (!run?.table || !p) return;
+    if (m.type === "countRows") {
+      const run = lastRun; const p = run && mgr.get(run.id); if (!p || !(run.table || run.filter?.base)) return;
+      try {
+        const conn = await mgr.connect(run.id);
+        const quoted = run.table ? (run.table.schema ? `${conn.quoteIdent(run.table.schema)}.${conn.quoteIdent(run.table.name)}` : conn.quoteIdent(run.table.name)) : undefined;
+        // Through the guarded connection like any statement: checked by the policy and written to the audit log.
+        const sql = countQuery(p.driver, { ...(run.filter?.base ? { base: run.filter.base } : quoted ? { quoted } : {}), where: run.filter?.where ?? "" });
+        const r = await collect(conn.execute({ sql }, new AbortController().signal));
+        results.post({ v: 1, type: "rowCount", count: String(r.rows[0]?.[0] ?? 0) });
+      } catch (e) { results.post({ v: 1, type: "rowCount", count: null }); notice("error", friendly((e as Error).message)); }
+      return;
+    }
+    if (m.type === "filterTable" || m.type === "filterColumns") {
+      const run = lastRun; const p = run && mgr.get(run.id); if (!p || !(run.table || run.filter?.base)) return;
       if (!(await confirmDiscard())) return;
       try {
         const conn = await mgr.connect(run.id);
-        const quoted = run.table.schema ? `${conn.quoteIdent(run.table.schema)}.${conn.quoteIdent(run.table.name)}` : conn.quoteIdent(run.table.name);
+        let where = m.where.trim();
+        if (m.type === "filterColumns") {
+          // Each column's text becomes a condition the database evaluates, so the whole table is searched, not only the rows loaded.
+          const conds = m.filters.filter((f) => f.text.trim()).map((f) => columnCondition(p.driver, conn.quoteIdent(f.name), f.nativeType, f.text));
+          where = [where ? `(${where})` : "", ...conds].filter(Boolean).join(" AND ");
+        }
+        const base = run.filter?.base;
         const limit = Math.min(cfg().get<number>("query.maxRows", 100000), p.driver === "elasticsearch" ? 10000 : Infinity);
-        const keyset = m.order.trim() ? undefined : await keysetFor(p, conn, run.table);
-        const sql = buildTableQuery({ driver: p.driver, quoted, schema: run.table.schema, name: run.table.name, where: m.where, order: keyset ? keysetOrder(keyset.keys) : m.order, limit });
-        await execute(run.id, sql, run.title, run.edit, undefined, run.table, keyset ? { skip: 0, keyset } : undefined, { where: m.where.trim(), order: m.order.trim() });
-      } catch (e) { notice("error", friendly(e instanceof FilterError ? e.message : (e as Error).message)); }
+        if (base) {
+          const sql = buildTableQuery({ driver: p.driver, quoted: asSource(base), name: "rz_q", where, order: m.order, limit });
+          await execute(run.id, sql, run.title, run.edit, undefined, run.table, undefined, { where, order: m.order.trim(), base });
+          return;
+        }
+        const table = run.table!;
+        const quoted = table.schema ? `${conn.quoteIdent(table.schema)}.${conn.quoteIdent(table.name)}` : conn.quoteIdent(table.name);
+        const keyset = m.order.trim() ? undefined : await keysetFor(p, conn, table);
+        const sql = buildTableQuery({ driver: p.driver, quoted, schema: table.schema, name: table.name, where, order: keyset ? keysetOrder(keyset.keys) : m.order, limit, rowid: run.edit?.target.rowKey?.source === "rowid" });
+        await execute(run.id, sql, run.title, run.edit, undefined, table, keyset ? { skip: 0, keyset } : undefined, { where, order: m.order.trim() });
+      } catch (e) { notice("error", friendly((e as Error).message)); }
       return;
     }
     if (m.type === "runSql") {
@@ -251,8 +280,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
       if (sql === run.sql.trim()) { await execute(run.id, run.sql, run.title, run.edit, run.params, run.table, run.loaded ? { skip: 0, size: run.loaded, ...(run.keyset ? { keyset: run.keyset } : {}) } : undefined, run.filter); return; }
       if (!(await confirmDiscard())) return;
       const bound = await promptParameters(run.id, sql); if (!bound) return;
-      // Edited text is a new query: it no longer says which table it shows, so the grid is read-only.
-      await execute(run.id, bound.sql, run.title, undefined, bound.params);
+      // Edited text is a new query: editable again only when it still reads one table as a whole.
+      const qc = bound.params?.length ? undefined : await queryContext(run.id, bound.sql);
+      await execute(run.id, qc?.sql ?? bound.sql, run.title, qc?.edit, bound.params, qc?.table, undefined, qc?.filter);
       return;
     }
     if (m.type === "openSql") {
@@ -329,8 +359,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
           // "Save each edit immediately" skips the prompt only on dev: every other environment keeps asking.
           if (immediate && profile.environment === "dev") return true;
           const prod = profile.environment === "prod" || profile.environment === "staging";
-          const msg = t("[{0}] {1}: apply {2} change(s)?", profile.environment.toUpperCase(), profile.name, stmts.length);
-          return (await vscode.window.showWarningMessage(msg, { modal: true, detail: stmts.map((x) => x.sql).join("\n").slice(0, 1500) }, prod ? t("Apply to {0}", profile.environment.toUpperCase()) : t("Apply"))) !== undefined;
+          const msg = t("[{0}] {1}: apply {2} change(s)?", envLabel(profile.environment), profile.name, stmts.length);
+          return (await vscode.window.showWarningMessage(msg, { modal: true, detail: stmts.map((x) => x.sql).join("\n").slice(0, 1500) }, prod ? t("Apply to {0}", envLabel(profile.environment)) : t("Apply"))) !== undefined;
         },
       });
       void vscode.window.showInformationMessage(t("{0} change(s) applied in one transaction.", r.applied));
@@ -354,33 +384,54 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const lang = registerLanguage(ctx, mgr, schemaCache, docConn);
   registerNotebooks(ctx, mgr, policy, cfg, () => pickConnection());
   const editorToolsRef: { current?: { refresh: () => void } } = {};
+  // A Production connection is hard to miss: a red band down the editor's left edge and a red status bar item.
+  const prodBand = vscode.window.createTextEditorDecorationType({
+    isWholeLine: true, borderStyle: "solid", borderWidth: "0 0 0 3px", borderColor: new vscode.ThemeColor("editorError.foreground"),
+    overviewRulerColor: new vscode.ThemeColor("editorError.foreground"), overviewRulerLane: vscode.OverviewRulerLane.Left,
+  });
+  ctx.subscriptions.push(prodBand);
+  const isProd = (id: string | undefined) => mgr.get(id ?? "")?.environment === "prod";
+  const paintProd = () => {
+    const on = cfg().get<boolean>("editor.productionBand", true);
+    for (const ed of vscode.window.visibleTextEditors) {
+      const prod = on && isProd(docConn(ed.document));
+      ed.setDecorations(prodBand, prod ? [new vscode.Range(0, 0, Math.max(0, ed.document.lineCount - 1), 0)] : []);
+    }
+  };
   const refreshStatus = () => {
-    explorer.redraw(); activeEmitter.fire(); editorToolsRef.current?.refresh();
+    explorer.redraw(); activeEmitter.fire(); editorToolsRef.current?.refresh(); paintProd();
     const p = mgr.get(activeId() ?? "");
-    if (!p) { if (!mgr.list().length) { status.hide(); return; } status.text = `$(database) ${t("No connection")}`; status.tooltip = t("Select connection for this editor"); status.show(); return; }
+    if (!p) { status.backgroundColor = undefined; status.color = undefined; if (!mgr.list().length) { status.hide(); return; } status.text = `$(database) ${t("No connection")}`; status.tooltip = t("Select connection for this editor"); status.show(); return; }
     const db = databaseOf(p), engine = engineOf(p)?.name ?? p.driver;
     const st = mgr.stateOf(p.id), icon = st === "connected" ? "plug" : st === "connecting" ? "sync~spin" : "debug-disconnect";
-    status.text = `$(${icon}) [${p.environment.toUpperCase()}] ${p.name}${db ? ` · ${db}` : ""}${mgr.isReadOnly(p) ? " 🔒" : ""}${st === "connected" ? "" : ` (${st === "connecting" ? t("connecting…") : t("disconnected")})`}`;
+    const prod = p.environment === "prod" && cfg().get<boolean>("editor.productionBand", true);
+    status.backgroundColor = prod ? new vscode.ThemeColor("statusBarItem.errorBackground") : undefined;
+    status.color = prod ? new vscode.ThemeColor("statusBarItem.errorForeground") : undefined;
+    status.text = `$(${prod ? "warning" : icon}) [${envLabel(p.environment)}] ${p.name}${db ? ` · ${db}` : ""}${mgr.isReadOnly(p) ? " 🔒" : ""}${st === "connected" ? "" : ` (${st === "connecting" ? t("connecting…") : t("disconnected")})`}`;
     const open = mgr.list().filter((x) => mgr.isConnected(x.id)).length;
     status.tooltip = new vscode.MarkdownString(`**${p.name}** — ${engine} · ${st === "connected" ? t("Connected") : st === "connecting" ? t("Connecting…") : t("disconnected")}\n\n${db ? `${t("Database")}: \`${db}\`\n\n` : ""}${t("Environment")}: ${p.environment}${mgr.isReadOnly(p) ? ` · ${t("read-only")}` : ""}\n\n${t("Open connections: {0}", open)}\n\n${t("Click to change the connection of this editor")}`);
     status.show();
   };
 
   mgr.isBusy = (id) => !!running && lastRun?.id === id;
-  mgr.setIdleMinutes(cfg().get<number>("connections.idleMinutes", 30));
+  mgr.setIdleMinutes(cfg().get<number>("connections.idleMinutes", 0));
+  mgr.singleActive = cfg().get<boolean>("connections.singleActive", true);
+  // The driver processes inherit this environment: the Java runtime chosen for Oracle's compatibility mode.
+  const javaPath = () => { const j = cfg().get<string>("oracle.javaPath", "").trim(); if (j) process.env.RIZOMADB_JAVA = j; else delete process.env.RIZOMADB_JAVA; };
+  javaPath();
   ctx.subscriptions.push(
     mgr.onClosed((id, reason) => {
       const p = mgr.get(id); schemaCache.invalidate(id); explorer.collapse(id);
-      if (reason === "idle" && p) void vscode.window.showInformationMessage(t("Closed {0} after {1} minutes without use. It reconnects when you use it again.", p.name, cfg().get<number>("connections.idleMinutes", 30)), t("Reconnect")).then((a) => { if (a === t("Reconnect")) void mgr.connect(id).catch(() => {}); });
+      if (reason === "idle" && p) void vscode.window.showInformationMessage(t("Closed {0} after {1} minutes without use. It reconnects when you use it again.", p.name, cfg().get<number>("connections.idleMinutes", 0)), t("Reconnect")).then((a) => { if (a === t("Reconnect")) void mgr.connect(id).catch(() => {}); });
     }),
-    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration("rizomadb.connections.idleMinutes")) mgr.setIdleMinutes(cfg().get<number>("connections.idleMinutes", 30)); }),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration("rizomadb.connections.idleMinutes")) mgr.setIdleMinutes(cfg().get<number>("connections.idleMinutes", 0)); if (e.affectsConfiguration("rizomadb.connections.singleActive")) mgr.singleActive = cfg().get<boolean>("connections.singleActive", true); if (e.affectsConfiguration("rizomadb.oracle.javaPath")) javaPath(); }),
   );
 
   async function pickConnection(): Promise<string | undefined> {
     const list = mgr.list();
     if (!list.length) { return newConnectionWizard(mgr); }
     const pick = await vscode.window.showQuickPick(
-      [...list.map((p) => ({ label: `${p.id === activeId() ? "$(check) " : mgr.isConnected(p.id) ? "$(plug) " : mgr.isConnecting(p.id) ? "$(sync~spin) " : ""}${p.name}`, description: `[${p.environment}] ${p.driver}${mgr.isReadOnly(p) ? " 🔒" : ""}`, detail: p.id === activeId() ? t("In use now") : mgr.isConnected(p.id) ? t("Connected") : t("Not connected yet: it connects when you run something"), id: p.id })), { label: `$(add) ${t("New connection…")}`, id: "" }],
+      [...list.map((p) => ({ label: `${p.id === activeId() ? "$(check) " : mgr.isConnected(p.id) ? "$(plug) " : mgr.isConnecting(p.id) ? "$(sync~spin) " : ""}${p.name}`, description: `[${envLabel(p.environment)}] ${p.driver}${mgr.isReadOnly(p) ? " 🔒" : ""}`, detail: p.id === activeId() ? t("In use now") : mgr.isConnected(p.id) ? t("Connected") : t("Not connected yet: it connects when you run something"), id: p.id })), { label: `$(add) ${t("New connection…")}`, id: "" }],
       { title: t("Select connection"), matchOnDescription: true });
     if (!pick) return;
     return pick.id || newConnectionWizard(mgr);
@@ -397,6 +448,43 @@ export async function activate(ctx: vscode.ExtensionContext) {
     return id;
   }
 
+  /** How the grid edits a table's rows: by its primary key, else (where tested) a unique index or the row's own values. Undefined when it cannot. */
+  async function editTargetFor(profile: NonNullable<ReturnType<typeof mgr.get>>, conn: Awaited<ReturnType<typeof mgr.connect>>, plugin: Awaited<ReturnType<typeof mgr.loadDriver>>, ref: TableRef, columns: ColumnDef[] | undefined): Promise<{ target: EditTarget } | undefined> {
+    const canEdit = !ref.isView && (plugin.capabilities.rowEditing === "primaryKey" || plugin.capabilities.rowEditing === "documentId") && !mgr.isReadOnly(profile);
+    if (!canEdit || !columns?.length) return undefined;
+    const at = ref.schema ? { schema: ref.schema } : {};
+    if (columns.some((c) => c.primaryKey)) return { target: { ...at, table: ref.name, columns } };
+    if (!ROW_KEY_ENGINES.has(profile.driver) || !plugin.capabilities.transactions || !cfg().get<boolean>("edit.withoutPrimaryKey", true)) return undefined;
+    // No primary key: a unique index on NOT NULL columns, else the row's own values. applyChanges refuses any statement that touches more than one row.
+    const idx = await conn.introspect().indexes?.(ref.schema).catch(() => []) ?? [];
+    const uniques = idx.filter((i) => i.unique && i.table.toLowerCase() === ref.name.toLowerCase() && (!ref.schema || !i.schema || i.schema.toLowerCase() === ref.schema.toLowerCase())).map((i) => i.columns);
+    // Oracle without such an index: the ROWID names one row exactly, which values cannot do for duplicates or LOBs.
+    const rowKey = profile.driver === "oracle" && !uniques.some((u) => u.every((n) => columns.some((c) => c.name.toLowerCase() === n.toLowerCase() && !c.nullable)))
+      ? rowidKey() : chooseRowKey(columns, uniques, { lobText: profile.driver === "mssql" });
+    return rowKey ? { target: { ...at, table: ref.name, columns, rowKey } } : undefined;
+  }
+  const typesOf = (columns: ColumnDef[] | undefined) => (columns?.length ? Object.fromEntries(columns.map((c) => [c.name, c.nativeType])) : undefined);
+  /**
+   * What a query typed by the user allows in the grid. `SELECT * FROM one_table …` shows that table's rows, so it is edited
+   * like an opened table (its WHERE and ORDER BY kept); any single SELECT can be filtered in the database as a subquery.
+   */
+  async function queryContext(id: string, sql: string): Promise<{ edit?: { target: EditTarget }; table?: TableRef; filter?: GridFilter; sql?: string } | undefined> {
+    const profile = mgr.get(id); if (!profile || !wrappable(profile.driver, sql)) return undefined;
+    const filter: GridFilter = { where: "", order: "", base: sql };
+    const one = singleTableOf(profile.driver, sql);
+    if (!one) return { filter };
+    try {
+      const conn = await mgr.connect(id), plugin = await mgr.loadDriver(profile.driver);
+      const columns = (await conn.introspect().describeTable(one)).columns;
+      const types = typesOf(columns);
+      const table: TableRef = { ...one, ...(types ? { types } : {}) };
+      const edit = await editTargetFor(profile, conn, plugin, table, columns);
+      // Edited by ROWID: the statement that runs reads the row addresses too (a hidden column of the grid).
+      if (edit?.target.rowKey?.source === "rowid") { const rewritten = withRowid(sql); return { edit, table, filter: { ...filter, base: rewritten }, sql: rewritten }; }
+      return { ...(edit ? { edit } : {}), table, filter };
+    } catch { return { filter }; }   // a synonym, a view the dictionary does not describe, no privilege: still a query that can be filtered
+  }
+
   /** The key columns to page a table by, when the user turned keyset paging on and the table and engine allow it. */
   /** Engines where editing a table without a primary key is tested against a real server (packages/core/src/editing.test.ts). */
   const ROW_KEY_ENGINES = new Set(["sqlite", "postgres", "mysql", "mssql", "oracle"]);
@@ -407,7 +495,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     return keys.length ? { keys } : undefined;
   }
 
-  async function execute(id: string, sql: string, title: string, edit?: { target: EditTarget }, params?: Value[], tableRef?: TableRef, page?: { skip: number; size?: number; keyset?: KeysetState; statement?: string }, filter?: { where: string; order: string }): Promise<string | undefined> {
+  async function execute(id: string, sql: string, title: string, edit?: { target: EditTarget }, params?: Value[], tableRef?: TableRef, page?: { skip: number; size?: number; keyset?: KeysetState; statement?: string }, filter?: GridFilter): Promise<string | undefined> {
     let result: string = "error";
     const profile = mgr.get(id);
     if (!profile) return;
@@ -436,7 +524,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     let mask: ((r: Value[]) => Value[]) | undefined;
     const rawRows: Value[][] = skip > 0 ? lastRaw : []; lastRaw = rawRows; let cols: ColumnInfo[] = [];
     const emit = (e: RunEvent) => {
-      if (e.type === "start") { columnsSeen = true; cols = e.columns; mask = maskFor(policy().maskColumns, e.columns.map((c) => c.name)); if (mask) edit = undefined; results.describe(tableRef ? `${profile.name}.${tableRef.name}` : `${profile.name} · ${title}`, tabIcon()); results.post({ v: 1, type: "start", title, sql: e.sql, columns: e.columns, editable: !!edit, ...(skip > 0 ? { append: true } : {}), connection: connectionInfo(), ...(edit ? { flags: { pk: edit.target.columns.some((c) => c.primaryKey) ? edit.target.columns.filter((c) => c.primaryKey).map((c) => c.name) : edit.target.rowKey?.source === "unique" ? edit.target.rowKey.columns : [], required: edit.target.columns.filter((c) => !c.nullable).map((c) => c.name) } } : {}), ...(tableRef ? { table: { name: tableRef.name, ...(tableRef.schema ? { schema: tableRef.schema } : {}), alter: !tableRef.isView && !mgr.isReadOnly(profile) && profile.driver in DIALECT_OF && ["sqlite", "postgres", "mysql", "mssql", "oracle"].includes(profile.driver), ...(filterKindOf(profile.driver) ? { filter: { kind: filterKindOf(profile.driver)!, where: filter?.where ?? "", order: filter?.order ?? "" } } : {}) } } : {}) }); }
+      if (e.type === "start") { columnsSeen = true; cols = e.columns; mask = maskFor(policy().maskColumns, e.columns.map((c) => c.name)); if (mask) edit = undefined; results.describe(tableRef ? `${profile.name}.${tableRef.name}` : `${profile.name} · ${title}`, tabIcon()); const types = tableRef?.types; results.post({ v: 1, type: "start", title, sql: e.sql, columns: types ? e.columns.map((c) => ({ ...c, nativeType: types[c.name] ?? c.nativeType })) : e.columns, editable: !!edit, ...(!tableRef && filter?.base ? { filter: { kind: "sql" as const, where: filter.where, order: filter.order } } : {}), ...(skip > 0 ? { append: true } : {}), connection: connectionInfo(), ...(edit ? { flags: { pk: edit.target.columns.some((c) => c.primaryKey) ? edit.target.columns.filter((c) => c.primaryKey).map((c) => c.name) : edit.target.rowKey?.source === "unique" || edit.target.rowKey?.source === "rowid" ? edit.target.rowKey.columns : [], required: edit.target.columns.filter((c) => !c.nullable).map((c) => c.name), ...(edit.target.rowKey?.source === "rowid" ? { hidden: edit.target.rowKey.columns } : {}) } } : {}), ...(tableRef ? { table: { name: tableRef.name, ...(tableRef.schema ? { schema: tableRef.schema } : {}), alter: !tableRef.isView && !mgr.isReadOnly(profile) && profile.driver in DIALECT_OF && ["sqlite", "postgres", "mysql", "mssql", "oracle"].includes(profile.driver), ...(filterKindOf(profile.driver) ? { filter: { kind: filterKindOf(profile.driver)!, where: filter?.where ?? "", order: filter?.order ?? "" } } : {}) } } : {}) }); }
       else if (e.type === "rows") { if (keyset && e.rows.length) { keyset.last = lastKey(keyset.keys, cols, e.rows[e.rows.length - 1]!); } const shown = mask ? e.rows.map(mask) : e.rows; if (edit) rawRows.push(...e.rows); results.post({ v: 1, type: "rows", rows: shown.map((r) => r.map(formatValue)) }); }
       else if (e.type === "done") {
         if (!columnsSeen) results.post({ v: 1, type: "start", title, sql: "", columns: [] });
@@ -444,6 +532,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
         const loaded = skip + e.rowCount, capped = e.truncated && loaded >= cap;
         if (lastRun) lastRun.loaded = loaded;
         results.post({ v: 1, ...e, rowCount: e.affectedRows !== undefined ? e.rowCount : loaded, more: e.truncated && !capped, capped, next: Math.max(0, Math.min(pageSize, cap - loaded)) });
+      } else if (e.type === "message") {
+        // A PL/SQL block prints before it reports "done": open an empty result first so the messages have somewhere to go.
+        if (!columnsSeen) { columnsSeen = true; results.post({ v: 1, type: "start", title, sql: "", columns: [] }); }
+        results.post({ v: 1, type: "output", text: serverMessage(e.text, e.level).slice(0, 250_000), ...(e.level ? { level: e.level } : {}) });
       } else {
         if (!columnsSeen) results.post({ v: 1, type: "start", title, sql: "", columns: [] });
         results.post({ v: 1, type: "error", kind: e.kind, message: friendly(e.message), ...(e.position !== undefined ? { position: e.position } : {}) });
@@ -458,7 +550,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
         maxRows: size, ...(skip > 0 && !keyset ? { skip } : {}), ...(timeout > 0 ? { timeoutMs: timeout * 1000 } : {}),
         confirmDestructive: cfg().get<boolean>("security.confirmDestructive", true),
         confirm: async (reason) => (await vscode.window.showWarningMessage(
-          t("[{0}] {1}: {2}", profile.environment.toUpperCase(), profile.name, friendlyReasons(reason)), { modal: true, detail: sql.slice(0, 500) }, t("Run anyway"))) === t("Run anyway"),
+          t("[{0}] {1}: {2}", envLabel(profile.environment), profile.name, friendlyReasons(reason)), { modal: true, detail: sql.slice(0, 500) }, t("Run anyway"))) === t("Run anyway"),
         onEvent: emit,
       });
       result = out.status;
@@ -529,6 +621,19 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (id) await ctx.workspaceState.update(`doc:${doc.uri.toString()}`, id);
     refreshStatus();
   });
+  reg("rizomadb.openSource", async (n?: Node) => {
+    if (!n || n.kind !== "routine") return;
+    try {
+      const conn = await mgr.connect(n.profile.id);
+      const src = await conn.introspect().routineSource?.({ ...(n.schema ? { schema: n.schema } : {}), name: n.name, type: n.type });
+      if (!src) return;
+      // Bound to the connection it came from, so running it (Ctrl/Cmd+Enter) recompiles the unit there.
+      const doc = await vscode.workspace.openTextDocument({ language: "sql", content: src });
+      await ctx.workspaceState.update(`doc:${doc.uri.toString()}`, n.profile.id);
+      await vscode.window.showTextDocument(doc, { preview: false });
+      refreshStatus();
+    } catch (e) { void vscode.window.showErrorMessage(t("RizomaDB: {0}", friendly((e as Error).message))); }
+  });
   reg("rizomadb.selectConnection", async () => {
     const d = editorDoc();
     const id = await pickConnection();
@@ -537,9 +642,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (d && isQueryLanguage(d.languageId)) await ctx.workspaceState.update(`doc:${d.uri.toString()}`, id); else lastUsedId = id;
     refreshStatus();
   });
-  /** The results tab and the history show the statement, not the comments written above it. */
-  const withoutLeadingComments = (lang: string, text: string) =>
-    lang === "sql" ? stripLeadingComments(text) : lang === "rizomadb-cypher" || lang === "rizomadb-mongo" || lang === "rizomadb-es" ? stripLeadingComments(text, "//") : text;
+  /** The results tab and the history show only the active statement: for SQL its comments and blank lines go (hints stay); elsewhere the comments above it. */
+  const withoutLeadingComments = (lang: string, text: string, id?: string) =>
+    lang === "sql" ? stripComments(text, DIALECT_OF[mgr.get(id ?? "")?.driver ?? ""] ?? "ansi") : lang === "rizomadb-cypher" || lang === "rizomadb-mongo" || lang === "rizomadb-es" ? stripLeadingComments(text, "//") : text;
   reg("rizomadb.runQuery", async () => {
     const ed = vscode.window.activeTextEditor; if (!ed) return;
     const sel = ed.selection;
@@ -547,8 +652,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const text = !sel.isEmpty ? ed.document.getText(sel) : lang === "sql" ? statementAt(ed.document.getText(), ed.document.offsetAt(sel.active))?.text : commandAt(lang, ed.document.getText(), ed.document.offsetAt(sel.active));
     if (!text?.trim()) { void vscode.window.showInformationMessage(t("Nothing to run.")); return; }
     const id = await bind(ed.document); if (!id) return;
-    const bound = await promptParameters(id, withoutLeadingComments(lang, text)); if (!bound) return;
-    await execute(id, bound.sql, t("Query"), undefined, bound.params);
+    const bound = await promptParameters(id, withoutLeadingComments(lang, text, id)); if (!bound) return;
+    const qc = lang === "sql" && !bound.params?.length ? await queryContext(id, bound.sql) : undefined;
+    await execute(id, qc?.sql ?? bound.sql, t("Query"), qc?.edit, bound.params, qc?.table, undefined, qc?.filter);
   });
   reg("rizomadb.runSelection", async () => {
     const ed = vscode.window.activeTextEditor; if (!ed) return;
@@ -559,8 +665,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (!stmts.length) { void vscode.window.showInformationMessage(t("Nothing to run.")); return; }
     const id = await bind(ed.document); if (!id) return;
     for (let i = 0; i < stmts.length; i++) {
-      const bound = await promptParameters(id, withoutLeadingComments(lang, stmts[i]!.text)); if (!bound) return;
-      const status = await execute(id, bound.sql, stmts.length > 1 ? t("Statement {0} of {1}", i + 1, stmts.length) : t("Query"), undefined, bound.params);
+      const bound = await promptParameters(id, withoutLeadingComments(lang, stmts[i]!.text, id)); if (!bound) return;
+      const qc = lang === "sql" && stmts.length === 1 && !bound.params?.length ? await queryContext(id, bound.sql) : undefined;
+      const status = await execute(id, qc?.sql ?? bound.sql, stmts.length > 1 ? t("Statement {0} of {1}", i + 1, stmts.length) : t("Query"), qc?.edit, bound.params, qc?.table, undefined, qc?.filter);
       if (status !== "ok") { if (stmts.length > 1) void vscode.window.showWarningMessage(t("Stopped at statement {0} of {1}.", i + 1, stmts.length)); return; }
     }
   });
@@ -582,10 +689,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const profile = mgr.get(id)!;
     if (stmts.length > 1 && profile.environment !== "dev") {
       const go = t("Run {0} statements", stmts.length);
-      if ((await vscode.window.showWarningMessage(t("[{0}] {1}: run {2} statements in order?", profile.environment.toUpperCase(), profile.name, stmts.length), { modal: true }, go)) !== go) return;
+      if ((await vscode.window.showWarningMessage(t("[{0}] {1}: run {2} statements in order?", envLabel(profile.environment), profile.name, stmts.length), { modal: true }, go)) !== go) return;
     }
     for (let i = 0; i < stmts.length; i++) {
-      const bound = await promptParameters(id, withoutLeadingComments(doc.languageId, stmts[i]!.text)); if (!bound) return;
+      const bound = await promptParameters(id, withoutLeadingComments(doc.languageId, stmts[i]!.text, id)); if (!bound) return;
       const status = await execute(id, bound.sql, t("Statement {0} of {1}", i + 1, stmts.length), undefined, bound.params);
       if (status !== "ok") { void vscode.window.showWarningMessage(t("Stopped at statement {0} of {1}.", i + 1, stmts.length)); return; }
     }
@@ -614,32 +721,27 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const conn = await mgr.connect(profile.id);
     const plugin = await mgr.loadDriver(profile.driver);
     const name = n.schema ? `${conn.quoteIdent(n.schema)}.${conn.quoteIdent(n.name)}` : conn.quoteIdent(n.name);
-    let edit: { target: EditTarget } | undefined;
     const ref: TableRef = { name: n.name, ...(n.schema ? { schema: n.schema } : {}), isView: !!n.isView };
-    const canEdit = !n.isView && (plugin.capabilities.rowEditing === "primaryKey" || plugin.capabilities.rowEditing === "documentId") && !mgr.isReadOnly(profile);
-    // One describe serves both editing and keyset paging (it used to run twice before the first row).
-    const described = canEdit || (cfg().get<boolean>("query.keysetPaging", true) && keysetSupported(profile.driver) && !n.isView)
-      ? conn.introspect().describeTable({ name: n.name, ...(n.schema ? { schema: n.schema } : {}) }).then((i) => i.columns) : undefined;
-    described?.catch(() => {});
+    // One describe serves editing, keyset paging and the column types of the header.
+    const described = conn.introspect().describeTable({ name: n.name, ...(n.schema ? { schema: n.schema } : {}) }).then((i) => i.columns, () => undefined);
     const keysetP = keysetFor(profile, conn, ref, described);
-    if (canEdit) {
-      const columns = await described!;
-      if (columns?.some((c) => c.primaryKey)) edit = { target: { ...(n.schema ? { schema: n.schema } : {}), table: n.name, columns } };
-      else if (columns?.length && ROW_KEY_ENGINES.has(profile.driver) && plugin.capabilities.transactions && cfg().get<boolean>("edit.withoutPrimaryKey", true)) {
-        // No primary key: a unique index on NOT NULL columns, else the row's own values. applyChanges refuses any statement that touches more than one row.
-        const idx = await conn.introspect().indexes?.(n.schema).catch(() => []) ?? [];
-        const uniques = idx.filter((i) => i.unique && i.table.toLowerCase() === n!.name.toLowerCase() && (!n!.schema || !i.schema || i.schema.toLowerCase() === n!.schema.toLowerCase())).map((i) => i.columns);
-        const rowKey = chooseRowKey(columns, uniques, { lobText: profile.driver === "mssql" });
-        if (rowKey) edit = { target: { ...(n.schema ? { schema: n.schema } : {}), table: n.name, columns, rowKey } };
-      }
-    }
+    const columns = await described;
+    const types = typesOf(columns); if (types) ref.types = types;
+    const edit = await editTargetFor(profile, conn, plugin, ref, columns);
     // The statement carries the row cap, not the first page: the runner reads pages of it and "Load more" continues from there.
     const limit = Math.min(cfg().get<number>("query.maxRows", 100000), profile.driver === "elasticsearch" ? 10000 : Infinity);
     const keyset = await keysetP;
-    const open = keyset ? buildTableQuery({ driver: profile.driver, quoted: name, schema: n.schema, name: n.name, where: "", order: keysetOrder(keyset.keys), limit }) : plugin.openCommand ? plugin.openCommand({ ...(n.schema ? { schema: n.schema } : {}), name: n.name }, limit) : plugin.selectTop(name, limit);
+    const byRowid = edit?.target.rowKey?.source === "rowid";
+    const open = byRowid ? buildTableQuery({ driver: profile.driver, quoted: name, schema: n.schema, name: n.name, where: "", order: "", limit, rowid: true })
+      : keyset ? buildTableQuery({ driver: profile.driver, quoted: name, schema: n.schema, name: n.name, where: "", order: keysetOrder(keyset.keys), limit }) : plugin.openCommand ? plugin.openCommand({ ...(n.schema ? { schema: n.schema } : {}), name: n.name }, limit) : plugin.selectTop(name, limit);
     await execute(profile.id, open, n.name, edit, undefined, ref, keyset ? { skip: 0, keyset } : undefined);
+    // The statistics give a row count at once, without reading the table; "Count rows" still gives the exact one.
+    if (!n.isView) void conn.introspect().estimateRows?.({ name: n.name, ...(n.schema ? { schema: n.schema } : {}) }).then((c) => {
+      if (c !== undefined && lastRun?.id === profile.id && lastRun.table?.name === n.name && !lastRun.filter?.where) results.post({ v: 1, type: "rowCount", count: String(c), estimate: true });
+    }, () => {});
     if (!edit) notice("info", n.isView ? t("Views are read-only.") : mgr.isReadOnly(profile) ? t("Read-only connection: editing is disabled.") : t("This table has no primary key, so its rows cannot be edited safely."));
     else if (edit.target.rowKey?.source === "row") notice("info", t("This table has no primary key: rows are matched by their values, and an edit that would change more than one row is refused."));
+    else if (byRowid) notice("info", t("This table has no primary key: rows are identified by their ROWID (a hidden column)."));
     else if (edit.target.rowKey?.source === "unique") notice("info", t("This table has no primary key: rows are identified by the unique index on {0}.", edit.target.rowKey.columns.join(", ")));
   });
   reg("rizomadb.export", async (n?: Node) => {
@@ -724,7 +826,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     let source: SchemaModel;
     if (srcKind.k === "conn") {
       const others = mgr.list().filter((p) => p.id !== targetId && p.driver === target.driver);
-      const pick = await vscode.window.showQuickPick(others.map((p) => ({ label: p.name, description: `[${p.environment}]`, id: p.id })), { title: t("Source connection (same engine as the target)") });
+      const pick = await vscode.window.showQuickPick(others.map((p) => ({ label: p.name, description: `[${envLabel(p.environment)}]`, id: p.id })), { title: t("Source connection (same engine as the target)") });
       if (!pick) return;
       source = await loadModel(mgr, pick.id);
     } else {
@@ -781,7 +883,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (mgr.isShared(p.id)) { void vscode.window.showInformationMessage(t("This connection comes from a shared catalog and cannot be changed here.")); return; }
     if (!mgr.isReadOnly(p)) { await mgr.setEditable(p.id, false); return; }
     if (mgr.policyLocked(p)) { void vscode.window.showWarningMessage(t("A policy blocks writes in the “{0}” environment, so this connection cannot be made editable.", p.environment)); return; }
-    if (p.environment === "prod" && !(await vscode.window.showWarningMessage(t("Allow writes on “{0}”? It is a prod connection; every write will still ask for confirmation.", p.name), { modal: true }, t("Allow writes")))) return;
+    if (p.environment === "prod" && !(await vscode.window.showWarningMessage(t("Allow writes on “{0}”? It is a Production connection; every write will still ask for confirmation.", p.name), { modal: true }, t("Allow writes")))) return;
     await mgr.setEditable(p.id, true);
   });
   reg("rizomadb.buildQuery", async (n: Node) => {
@@ -931,10 +1033,13 @@ export async function activate(ctx: vscode.ExtensionContext) {
   ctx.subscriptions.push(
     vscode.window.createTreeView("rizomadb.connections", { treeDataProvider: explorer, showCollapseAll: true }),
     vscode.window.onDidChangeActiveTextEditor(refreshStatus),
+    vscode.window.onDidChangeVisibleTextEditors(paintProd),
+    vscode.workspace.onDidChangeTextDocument((e) => { if (e.contentChanges.some((c) => c.range.start.line !== c.range.end.line || c.text.includes("\n")) && isProd(docConn(e.document))) paintProd(); }),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration("rizomadb.editor.productionBand")) refreshStatus(); }),
     mgr.onChange(refreshStatus), status, cancelItem,
     { dispose: () => void mgr.disposeAll() },
   );
-  editorToolsRef.current = registerEditorTools(ctx, { label: (doc) => { const p = mgr.get(docConn(doc) ?? ""); if (!p) return undefined; const db = databaseOf(p); return `[${p.environment.toUpperCase()}] ${p.name}${db ? ` · ${db}` : ""}`; } });
+  editorToolsRef.current = registerEditorTools(ctx, { label: (doc) => { const p = mgr.get(docConn(doc) ?? ""); if (!p) return undefined; const db = databaseOf(p); return `[${envLabel(p.environment)}] ${p.name}${db ? ` · ${db}` : ""}`; } });
   refreshStatus();
   // The first time only: offer the guide (never blocks activation).
   setTimeout(() => { void offerGuideOnce(ctx).catch(() => {}); }, 2500);

@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import { randomBytes } from "node:crypto";
 import { collect } from "@rizomadb/driver-api";
 import { decideEffective, type EffectivePolicy } from "@rizomadb/core";
@@ -30,7 +31,7 @@ export function registerAdminCommands({ ctx, mgr, policy, pick, reg, show }: Dep
       // administrative statements are never "reads"; a read-only connection or prod policy must stop them
       if (!d.allowed || mgr.isReadOnly(profile)) { void vscode.window.showErrorMessage(d.reason ? friendly(d.reason) : t("This connection is read-only.")); return false; }
     }
-    const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", profile.environment.toUpperCase(), profile.name, what), { modal: true, detail: `${statements.join("\n")}${note ? `\n\n${note}` : ""}` }, t("Run"));
+    const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", envLabel(profile.environment), profile.name, what), { modal: true, detail: `${statements.join("\n")}${note ? `\n\n${note}` : ""}` }, t("Run"));
     return ok !== undefined;
   };
   const run = async (id: string, statements: string[]) => { const conn = await mgr.connect(id); for (const s of statements) await collect(conn.execute({ sql: s }, new AbortController().signal)); };

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const Environment = z.enum(["dev", "staging", "prod"]).or(z.string().regex(/^[a-z0-9-]{1,24}$/));
+export const Environment = z.enum(["dev", "qa", "staging", "prod"]).or(z.string().regex(/^[a-z0-9-]{1,24}$/));
 
 /** Profile as stored on disk / shared: never contains secret values. */
 export const ConnectionProfile = z.object({

@@ -13,6 +13,7 @@ Todos los comandos, como aparecen en la paleta de comandos (⇧⌘P / Ctrl+Shift
 | `rizomadb.runSelection` | Ejecutar selección | Ctrl+Shift+Enter / ⌘⇧Enter |
 | `rizomadb.cancelQuery` | Cancelar consulta en curso | — |
 | `rizomadb.openTable` | Abrir datos de la tabla | — |
+| `rizomadb.openSource` | Abrir el código fuente | — |
 | `rizomadb.openHistory` | Abrir historial de consultas | — |
 | `rizomadb.toggleReadOnly` | Alternar solo lectura | — |
 | `rizomadb.buildQuery` | Construir una consulta… | — |

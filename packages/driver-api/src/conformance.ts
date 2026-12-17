@@ -42,6 +42,9 @@ export interface ConformanceOptions {
   bigintSql?: string;
   /** A SELECT returning far more rows than one batch (100,000+), to check that abandoning a result mid-stream leaves the connection usable. */
   manyRowsSql?: string;
+  /** For engines that need a FROM clause (Oracle before 23): one row of two columns, and three rows of one. */
+  oneRowSql?: string;
+  threeRowsSql?: string;
   /** Two-parameter query returning (a, b), in the dialect's placeholder syntax. */
   paramSql: string;
   /** Config that must fail to authenticate/connect. */
@@ -64,7 +67,7 @@ export function runConformance(opts: ConformanceOptions): void {
 
     it("streams rows in batches with columns then done", async () => {
       const ev: string[] = [];
-      for await (const e of conn.execute({ sql: "SELECT 1 AS a, 'x' AS b", batchSize: 1 }, new AbortController().signal)) ev.push(e.type);
+      for await (const e of conn.execute({ sql: opts.oneRowSql ?? "SELECT 1 AS a, 'x' AS b", batchSize: 1 }, new AbortController().signal)) ev.push(e.type);
       expect(ev[0]).toBe("columns");
       expect(ev.at(-1)).toBe("done");
       expect(ev).toContain("rows");
@@ -81,7 +84,7 @@ export function runConformance(opts: ConformanceOptions): void {
     });
 
     it("honors maxRows", async () => {
-      const sql = "SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3";
+      const sql = opts.threeRowsSql ?? "SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3";
       const r = await collect(conn.execute({ sql, maxRows: 2 }, new AbortController().signal));
       expect(r.rows).toHaveLength(2);
     });

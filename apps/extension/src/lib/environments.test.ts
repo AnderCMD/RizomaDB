@@ -13,3 +13,10 @@ describe("custom environments", () => {
     expect(customEnvironmentPolicy([{ name: "lab" }])).toBeUndefined();
   });
 });
+
+describe("environment names", () => {
+  it("shows the built-in ids as Dev, QA, Staging and the translated Production; a custom one keeps its name", async () => {
+    const { envName } = await import("./environments.js");
+    expect(["dev", "qa", "staging", "prod", "uat"].map((x) => envName(x, "Producción"))).toEqual(["Dev", "QA", "Staging", "Producción", "uat"]);
+  });
+});

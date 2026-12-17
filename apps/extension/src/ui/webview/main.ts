@@ -1,4 +1,6 @@
 import { HostToWebview } from "../../messages.js";
+import { envName } from "../../lib/environments.js";
+import { matchesColumnFilter, parseColumnFilter } from "../../lib/columnFilter.js";
 import { tr } from "./i18n.js";
 import { parsePasted } from "./clipboard.js";
 import { columnStats } from "./stats.js";
@@ -48,6 +50,8 @@ let matches: { r: number; c: number }[] = [];
 let matchSet = new Set<string>();
 let detailOpen = false;
 let pkCols = new Set<string>();
+/** Columns that exist only to identify rows (Oracle's ROWID): hidden until the user shows them. */
+let keyOnlyCols = new Set<string>();
 let requiredCols = new Set<string>();
 let currentSql = "";
 
@@ -77,8 +81,14 @@ const findCount = el("span", { id: "find-count", role: "status", class: "muted" 
 const findBox = el("label", { class: "field-icon" }); findBox.append(icon("search", 14), findInput);
 const btnFilter = iconButton("filter", tr("Filter by column"), () => toggleFilters(), { pressed: false });
 // The database filter (condition + order) stays folded until asked for, so the results get the room.
-let filterAvail = false, whereOpen = false;
-const syncFilterBar = () => { filterBar.hidden = !filterAvail || !(whereOpen || whereInput.value.trim() !== "" || orderInput.value.trim() !== ""); btnWhere.setAttribute("aria-pressed", String(!filterBar.hidden)); };
+let filterAvail = false, whereOpen = false, filterKind = "";
+/** COUNT(*) of the whole source, asked for with the footer's button: undefined until asked, "…" while counting. */
+let total: string | undefined;
+/** Rows of the table according to the engine's statistics: shown until the exact count replaces it. */
+let estimate: string | undefined;
+/** A count can pass 2^53: format it as a BigInt. */
+const bigText = (s: string) => { try { return BigInt(s).toLocaleString(); } catch { return s; } };
+const syncFilterBar = () => { btnWhere.hidden = !filterAvail; filterBar.hidden = !filterAvail || !(whereOpen || whereInput.value.trim() !== "" || orderInput.value.trim() !== ""); btnWhere.setAttribute("aria-pressed", String(!filterBar.hidden)); };
 const btnWhere = iconButton("sortAsc", tr("Filter and order in the database"), () => { if (whereInput.value.trim() || orderInput.value.trim()) { whereInput.focus(); return; } whereOpen = !whereOpen; syncFilterBar(); if (!filterBar.hidden) whereInput.focus(); }, { pressed: false });
 const btnColumns = iconButton("columns", tr("Show or hide columns"), () => columnsMenu(btnColumns));
 const btnDetail = iconButton("panel", tr("Record panel (Alt+Enter)"), () => toggleDetail(), { pressed: false });
@@ -101,9 +111,20 @@ const editBar = el("div", { id: "toolbar", class: "tb", role: "toolbar", "aria-l
 editBar.append(iconButton("pencil", tr("Edit the selected cell (Enter)"), () => beginEdit()), iconButton("plus", tr("Add row"), () => send({ type: "insertRow" })), btnDelete, btnUndo, btnRedo, el("span", { class: "grow" }), pendingEl, btnReview, btnDiscard, btnApply);
 
 const errorBox = el("div", { id: "error", role: "alert", hidden: "" });
+// What the server reported beside the result: kept apart from the grid, since a PL/SQL block has output and no rows.
+const outputPre = el("pre", { class: "output-text", tabindex: "0" });
+const outputCount = el("span", { class: "output-count" });
+const outputBox = el("section", { id: "output", hidden: "", "aria-label": tr("Messages") });
+const outputHead = el("div", { class: "output-head" });
+outputHead.append(el("strong", {}, tr("Messages")), outputCount, el("span", { class: "grow" }),
+  iconButton("copy", tr("Copy the messages"), () => { send({ type: "copy", text: outputPre.textContent ?? "" }); toast(tr("Copied")); }),
+  iconButton("x", tr("Hide the messages"), () => { outputBox.hidden = true; grid.focus(); }));
+outputBox.append(outputHead, outputPre);
+let outputParts: string[] = [];
+function clearOutput() { outputParts = []; outputPre.textContent = ""; outputBox.hidden = true; outputBox.classList.remove("warn"); }
 const grid = el("div", { id: "grid", role: "grid", tabindex: "0", "aria-label": tr("Query results") });
 const head = el("div", { class: "head", role: "row", "aria-rowindex": "1" });
-const filterRow = el("div", { class: "filters", hidden: "" });
+const filterRow = el("div", { class: "filters", hidden: "", role: "row" });
 const body = el("div", { role: "rowgroup", class: "rows" });
 const spacer = el("div");
 body.append(spacer);
@@ -144,7 +165,7 @@ const FILTER_HINTS: Record<string, [string, string]> = {
   cypher: [tr("Filter (condition on n), e.g. n.age > 30"), tr("Order by, e.g. n.name")],
 };
 function buildFilterBar(f?: { kind: string; where: string; order: string }) {
-  filterAvail = !!f;
+  filterAvail = !!f; filterKind = f?.kind ?? "";
   if (!f) { syncFilterBar(); return; }
   const [w, o] = FILTER_HINTS[f.kind] ?? FILTER_HINTS["sql"]!;
   whereInput.placeholder = w; whereInput.setAttribute("aria-label", w); orderInput.placeholder = o; orderInput.setAttribute("aria-label", o);
@@ -154,8 +175,8 @@ function buildFilterBar(f?: { kind: string; where: string; order: string }) {
 header.insertBefore(tabsBar, header.querySelector(".grow"));
 // Search/tools and the edit buttons share one row (the edit side wraps under on narrow windows).
 const actionRow = el("div", { class: "tbrow" }); actionRow.append(tools, editBar);
-app.append(header, sqlBar, filterBar, actionRow, errorBox, split, pane, foot, live);
-const dataParts = [sqlBar, filterBar, actionRow, errorBox, split, foot];
+app.append(header, sqlBar, filterBar, actionRow, errorBox, outputBox, split, pane, foot, live);
+const dataParts = [sqlBar, filterBar, actionRow, errorBox, outputBox, split, foot];
 
 const announce = (s: string) => { live.textContent = s; };
 let toastT = 0;
@@ -272,15 +293,26 @@ function renderHead() {
 
 function renderFilters() {
   filterRow.hidden = !filtersOn;
-  const gut = el("div", { class: "gut" }); gut.append(icon("filter", 14));
+  const gut = el("div", { class: "gut", role: "gridcell" }); gut.append(icon("filter", 14));
   filterRow.replaceChildren(gut, ...vcols.map((ci) => {
-    const d = el("div", { class: "cell fcell" }); d.style.width = `${widths[ci]}px`;
-    const i = el("input", { type: "search", placeholder: tr("Filter"), "aria-label": tr("Filter {0}", columns[ci]!.name), "data-col": String(ci) });
+    const d = el("div", { class: "cell fcell", role: "gridcell" }); d.style.width = `${widths[ci]}px`;
+    // Typing filters the rows already loaded; Enter asks the database, so a table of millions is searched whole.
+    const inDb = filterKind === "sql";
+    const i = el("input", { type: "search", placeholder: inDb ? tr("Filter · Enter: whole table") : tr("Filter"), "aria-label": tr("Filter {0}", columns[ci]!.name), "data-col": String(ci) });
+    if (inDb) i.title = tr("Typing filters the loaded rows; Enter searches the whole table in the database. Text: contains it; !text: does not; ab%: starts with ab (% is any text). Operators: =, !=, >, >=, <, <=, =a|b|c (one of), a..b (between), null, !null.");
     i.value = filters[ci] ?? "";
     let t = 0;
     i.addEventListener("input", () => { filters[ci] = i.value; clearTimeout(t); t = window.setTimeout(() => { rebuildView(); }, 120); });
+    if (inDb) i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); filterInDb(); } });
     d.append(i); return d;
   }));
+}
+/** The column filters as conditions the database evaluates (added to the condition of the filter bar). */
+function filterInDb() {
+  const fs = filters.map((text, ci) => ({ name: columns[ci]!.name, nativeType: columns[ci]!.nativeType, text })).filter((f) => f.text.trim());
+  if (!fs.length && !whereInput.value.trim()) return;
+  announce(tr("Searching the whole table…"));
+  send({ type: "filterColumns", where: whereInput.value, order: orderInput.value, filters: fs });
 }
 const headTop = () => HEAD_H + (filtersOn ? FILT_H : 0);
 
@@ -295,11 +327,11 @@ function toggleFilters(force?: boolean) {
 // ---- view (filter + sort) ----
 const COLLATOR = new Intl.Collator(undefined, { numeric: true });
 function rebuildView() {
-  const fs = filters.map((f, i) => [i, f.trim().toLowerCase()] as const).filter((x) => x[1]);
+  const fs = filters.flatMap((f, i) => { const c = parseColumnFilter(f); return c ? [[i, c] as const] : []; });
   if (!fs.length && !sort) view = undefined;
   else {
     let idx = rows.map((_, i) => i);
-    if (fs.length) idx = idx.filter((i) => fs.every(([c, q]) => { const v = rows[i]![c]!; return (v === null ? "null" : v.toLowerCase()).includes(q); }));
+    if (fs.length) idx = idx.filter((i) => fs.every(([c, f]) => matchesColumnFilter(rows[i]![c], f)));
     if (sort) {
       const { col, dir } = sort;
       // Parse each cell once, not once per comparison, and reuse one collator: sorting 100,000 text rows took seconds otherwise.
@@ -524,6 +556,18 @@ function updateFooter() {
   const add = (t: string, cls = "chip") => foot.append(el("span", { class: cls }, t));
   if (!columns.length) return;
   add(rows.length === vlen() ? tr("{0} rows", rows.length.toLocaleString()) : tr("{0} of {1} rows", vlen().toLocaleString(), rows.length.toLocaleString()));
+  if (filterKind === "sql") {
+    if (total !== undefined && total !== "…") add(tr("{0} in total", bigText(total)), "chip strong");
+    else {
+      if (estimate !== undefined) {
+        const chip = el("span", { class: "chip", "data-tip": tr("From the database's table statistics, which can be out of date: Count rows gives the exact number") }, tr("≈ {0} in the table", bigText(estimate)));
+        foot.append(chip);
+      }
+      const counting = total === "…";
+      const count = iconButton("hash", tr("Count every row of the table or query in the database (filters included)"), () => { total = "…"; updateFooter(); send({ type: "countRows" }); }, { text: counting ? tr("Counting…") : tr("Count rows") });
+      count.disabled = counting; foot.append(count);
+    }
+  }
   if (run.state === "done") add(tr("{0} ms", run.ms));
   if (more) {
     const busy = run.state === "running";
@@ -729,7 +773,7 @@ function resetView() {
   filters = columns.map(() => ""); filtersOn = false; btnFilter.setAttribute("aria-pressed", "false");
   const s = saved.cols?.[sig()];
   widths = columns.map((c, i) => (s?.w[i] && s.w.length === columns.length ? s.w[i]! : Math.max(140, Math.min(340, c.name.length * 9 + c.nativeType.length * 6 + 104))));
-  hidden = new Set(s && s.w.length === columns.length ? s.hidden.filter((i) => i < columns.length) : []);
+  hidden = new Set(s && s.w.length === columns.length ? s.hidden.filter((i) => i < columns.length) : columns.flatMap((c, i) => (keyOnlyCols.has(c.name) ? [i] : [])));
   if (hidden.size >= columns.length) hidden = new Set();
 }
 
@@ -759,17 +803,20 @@ function onMessage(m: HostToWebview) {
     columns = m.columns; rows = []; editable = !!m.editable; table = m.table ? { name: m.table.name, schema: m.table.schema, alter: m.table.alter } : undefined;
     sets = new Map(); deletes = new Set(); inserts = [];
     run = { state: "running", rows: 0, ms: 0, truncated: false };
-    pkCols = new Set(m.flags?.pk ?? []); requiredCols = new Set(m.flags?.required ?? []);
+    pkCols = new Set(m.flags?.pk ?? []); requiredCols = new Set(m.flags?.required ?? []); keyOnlyCols = new Set(m.flags?.hidden ?? []);
     errorBox.hidden = true; errorBox.textContent = "";
+    clearOutput();
+    total = undefined; estimate = undefined;
     titleEl.textContent = m.title;
     connBox.replaceChildren();
+    document.body.classList.toggle("env-prod-band", m.connection?.environment === "prod");
     if (m.connection) {
       const c = m.connection;
-      connBox.append(engineLogo({ key: c.key, color: c.color, fg: c.fg, mark: c.mark, logo: c.logo }, 22), el("strong", {}, c.name), el("span", { class: `chip env-${c.environment}` }, c.environment.toUpperCase()), el("span", { class: "sep", "aria-hidden": "true" }, "›"));
+      connBox.append(engineLogo({ key: c.key, color: c.color, fg: c.fg, mark: c.mark, logo: c.logo }, 22), el("strong", {}, c.name), el("span", { class: `chip env-${c.environment}` }, envName(c.environment, tr("Production"))), el("span", { class: "sep", "aria-hidden": "true" }, "›"));
       connBox.hidden = false;
     } else connBox.hidden = true;
     currentSql = m.sql; sqlInput.value = m.sql; sqlBar.hidden = !m.sql.trim(); growSql();
-    buildFilterBar(m.table?.filter);
+    buildFilterBar(m.table?.filter ?? m.filter);
     statusEl.textContent = runText(); cancelBtn.hidden = false;
     props = undefined; tabsBar.hidden = !table;
     resetView(); layout();
@@ -802,6 +849,19 @@ function onMessage(m: HostToWebview) {
     renderBody(); if (detailOpen) renderDetail();
   } else if (m.type === "properties") {
     props = m; if (tab !== "data") renderPane();
+  } else if (m.type === "rowCount" && m.estimate) {
+    if (total === undefined && m.count !== null) { estimate = m.count; updateFooter(); }
+  } else if (m.type === "rowCount") {
+    total = m.count ?? undefined; updateFooter();
+    if (m.count !== null) announce(tr("{0} in total", bigText(m.count)));
+  } else if (m.type === "output") {
+    outputParts.push(m.text);
+    outputPre.textContent = outputParts.join("\n\n");
+    const lines = outputPre.textContent.split("\n").length;
+    outputCount.textContent = tr("{0} line(s)", lines);
+    outputBox.hidden = false;
+    if (m.level === "warning") outputBox.classList.add("warn");
+    announce(m.level === "warning" ? m.text.split("\n")[0]! : tr("Messages: {0} line(s)", lines));
   } else if (m.type === "notice") {
     errorBox.hidden = m.text === ""; errorBox.textContent = m.text;
     errorBox.setAttribute("role", m.level === "error" ? "alert" : "status");

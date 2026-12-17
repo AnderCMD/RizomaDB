@@ -2,7 +2,7 @@
 
 # Solución de problemas
 
-**No puedo editar una celda.** Solo se pueden editar las tablas abiertas desde el árbol: con clave primaria, documentos de MongoDB o (en SQLite, PostgreSQL, MySQL, SQL Server y Oracle) tablas sin clave primaria cuyas filas se puedan distinguir. Las vistas, las consultas personalizadas, una línea de consulta que editaste y las conexiones de solo lectura no; la rejilla explica cuál aplica. Comprueba que la conexión no sea de solo lectura y que el entorno no sea `prod` con protección de solo lectura.
+**No puedo editar una celda.** Se pueden editar las tablas abiertas desde el árbol y las consultas `SELECT * FROM tabla …` de una sola tabla: con clave primaria, documentos de MongoDB o (en SQLite, PostgreSQL, MySQL, SQL Server y Oracle) tablas sin clave primaria cuyas filas se puedan distinguir. Las vistas, las demás consultas y las conexiones de solo lectura no; la rejilla explica cuál aplica. Comprueba que la conexión no sea de solo lectura y que el entorno no sea `prod` con protección de solo lectura.
 
 **La conexión falla en localhost con un error de TLS.** Para `localhost` el formulario desmarca TLS por defecto. Si guardaste una conexión antes con TLS activado, edítala o créala de nuevo. Los servidores reales suelen necesitar TLS; mira la página del motor.
 
@@ -24,9 +24,9 @@
 
 **Una sentencia tarda en empezar justo después de conectar (Oracle y otros diccionarios grandes).** El autocompletado y los diagnósticos leen el diccionario de datos por la misma sesión que tus sentencias, que el motor ejecuta de una en una. Esa lectura espera mientras corre una sentencia tuya y se divide en consultas pequeñas, así que tu sentencia espera como mucho a una de ellas, no a todo el esquema. La lectura dispone de 60 segundos de trabajo del diccionario en total y, si falla o es demasiado lenta, no se reintenta durante 2 minutos. Las sentencias que ejecutas tú no tienen ese límite.
 
-**Una conexión que usaba aparece como desconectada.** Tras `rizomadb.connections.idleMinutes` minutos sin uso (30 por defecto) se cierra a propósito; pulsa **Reconectar** en la notificación o simplemente ejecuta algo. Pon el ajuste en `0` para mantener las conexiones abiertas.
+**Una conexión que usaba aparece como desconectada.** Abrir otra conexión la cierra mientras `rizomadb.connections.singleActive` esté activado (por defecto), y `rizomadb.connections.idleMinutes`, si lo pones por encima de `0`, la cierra tras esos minutos sin uso. En ambos casos se reconecta cuando ejecutas algo.
 
-**Oracle dice «NJS-138» o que el servidor es demasiado antiguo.** RizomaDB se conecta sin el cliente de Oracle, que necesita Oracle Database 12.1 o posterior. Los servidores más antiguos no se admiten.
+**Oracle anterior a 12.1 (11g, «NJS-138»).** RizomaDB pasa solo a su modo de compatibilidad, que usa el driver JDBC de Oracle incluido en la extensión: no hay que instalar nada salvo Java 8 o posterior. Si dice que no encontró Java, instala uno (de cualquier proveedor) o indica en `rizomadb.oracle.javaPath` la ruta de su ejecutable `java`. Si el proceso de compatibilidad termina de forma inesperada, el mensaje trae la última línea de error de Java. Detalles: [Oracle](../motores/oracle.md#oracle-11g-y-anteriores-modo-de-compatibilidad).
 
 **Una pantalla dice «Could not register service worker» o se queda en blanco.** Es un problema de VS Code, no de la extensión: cierra todas las ventanas de VS Code y ábrelo de nuevo. Si se repite, cierra VS Code por completo y borra la carpeta de caché `Service Worker` (en macOS, `~/Library/Application Support/Code/Service Worker`).
 

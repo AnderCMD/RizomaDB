@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import { collect, type Connection, type Value } from "@rizomadb/driver-api";
 import { decideEffective, type EffectivePolicy } from "@rizomadb/core";
 import { analysisMarkdown, analyzeDocuments, pipelinePrefix, pipelineStages } from "../lib/mongoTools.js";
@@ -25,7 +26,7 @@ export function registerNoSqlCommands({ mgr, policy, reg, refresh, bind }: Deps)
     const profile = n.profile; const plugin = await mgr.loadDriver(profile.driver);
     const d = decideEffective(command, { environment: profile.environment, readOnly: mgr.isReadOnly(profile) }, policy(), plugin.assess);
     if (!d.allowed) { void vscode.window.showErrorMessage(d.reason ? friendly(d.reason) : t("Blocked by policy")); return false; }
-    const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", profile.environment.toUpperCase(), profile.name, what), { modal: true, detail: command }, t("Run"));
+    const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", envLabel(profile.environment), profile.name, what), { modal: true, detail: command }, t("Run"));
     if (!ok) return false;
     try { await exec(await mgr.connect(profile.id), command); refresh(); return true; }
     catch (e) { void vscode.window.showErrorMessage(t("Command failed: {0}", friendly((e as Error).message))); return false; }

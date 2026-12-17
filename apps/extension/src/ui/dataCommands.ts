@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { collect, type ColumnDef, type Value } from "@rizomadb/driver-api";
@@ -22,7 +23,7 @@ export function registerDataCommands({ mgr, policy, pick, reg, refresh }: Deps) 
   };
   const confirmEnv = async (profile: { environment: string; name: string }, what: string, detail?: string) => {
     const strong = profile.environment === "prod" || profile.environment === "staging";
-    return (await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", profile.environment.toUpperCase(), profile.name, what), { modal: true, ...(detail ? { detail } : {}) }, strong ? t("Yes, on {0}", profile.environment.toUpperCase()) : t("Continue"))) !== undefined;
+    return (await vscode.window.showWarningMessage(t("[{0}] {1}: {2}", envLabel(profile.environment), profile.name, what), { modal: true, ...(detail ? { detail } : {}) }, strong ? t("Yes, on {0}", envLabel(profile.environment)) : t("Continue"))) !== undefined;
   };
   const needSql = async (profile: { driver: string }) => {
     const p = await mgr.loadDriver(profile.driver);
@@ -113,7 +114,7 @@ export function registerDataCommands({ mgr, policy, pick, reg, refresh }: Deps) 
     const tb = tableOf(n); if (!tb) { void vscode.window.showInformationMessage(t("Right-click a table and choose Compare Data.")); return; }
     if (!(await needSql(tb.profile))) return;
     const others = mgr.list().filter((p) => p.driver !== "mongodb" && p.driver !== "redis");
-    const pickT = await vscode.window.showQuickPick(others.map((p) => ({ label: p.name, description: `[${p.environment}] ${p.driver}`, id: p.id })), { title: t("Target connection (will be made to match {0})", tb.name) });
+    const pickT = await vscode.window.showQuickPick(others.map((p) => ({ label: p.name, description: `[${envLabel(p.environment)}] ${p.driver}`, id: p.id })), { title: t("Target connection (will be made to match {0})", tb.name) });
     if (!pickT) return;
     const tProfile = mgr.get(pickT.id)!;
     const tName = await vscode.window.showInputBox({ title: t("Target table name"), value: tb.name, ignoreFocusOut: true }); if (!tName) return;
@@ -155,7 +156,7 @@ export function registerDataCommands({ mgr, policy, pick, reg, refresh }: Deps) 
     const tb = tableOf(n); if (!tb) { void vscode.window.showInformationMessage(t("Right-click a table and choose Generate Test Data.")); return; }
     const profile = tb.profile;
     if (!(await needSql(profile))) return;
-    if (profile.environment === "prod") { void vscode.window.showErrorMessage(t("Test data generation is disabled on prod connections.")); return; }
+    if (profile.environment === "prod") { void vscode.window.showErrorMessage(t("Test data generation is disabled on Production connections.")); return; }
     if (!ensureWritable(profile, "INSERT INTO t VALUES (1)")) return;
     const count = await vscode.window.showInputBox({ title: t("How many rows?"), value: "1000", validateInput: (v) => (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 5_000_000 ? undefined : t("Enter a number from 1 to 5,000,000")) }); if (!count) return;
     const seed = await vscode.window.showInputBox({ title: t("Seed (same seed = same data)"), value: "42", validateInput: (v) => (/^\d+$/.test(v) ? undefined : t("Enter a whole number")) }); if (!seed) return;

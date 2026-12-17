@@ -4,6 +4,11 @@ type Rule = [RegExp, (m: RegExpExecArray) => string];
 
 /** Messages the drivers, the guard, the policy and the editing code write themselves (not the database server's): shown in the UI language. */
 const RULES: Rule[] = [
+  [/^This Oracle Database is older than 12\.1, so RizomaDB connects through Java/, () => t("This Oracle Database is older than 12.1, so RizomaDB connects through Java (JDBC), and no Java runtime was found. Install Java 8 or later, or set rizomadb.oracle.javaPath.")],
+  [/^The Oracle compatibility process ended \(exit ([^)]*)\)(.*)$/, (m) => t("The Oracle compatibility process (Java) ended unexpectedly (exit {0}){1}", m[1]!, m[2]!)],
+  [/^Oracle did not answer in time\.$/, () => t("Oracle did not answer in time.")],
+  [/^A large text or binary column can only be searched, not compared$/, () => t("A large text or binary column can only be searched, not compared")],
+  [/^Nothing to count$/, () => t("Nothing to count")],
   [/This Oracle Database version is too old/, () => t("This Oracle Database version is too old: RizomaDB connects without the Oracle Client (thin mode), which needs Oracle Database 12.1 or later.")],
   [/Oracle needs a service name or a SID/, () => t("Oracle needs a service name or a SID.")],
   [/The host and SID may only contain letters, digits and/, () => t("The host and SID may only contain letters, digits and . _ $ # -")],
@@ -137,6 +142,12 @@ const RULES: Rule[] = [
   [/^The index name has characters a search path cannot hold$/, () => t("The index name has characters a search path cannot hold")],
   [/^The order must look like field or field:desc$/, () => t("The order must look like field or field:desc")],
   [/^This engine has no table filter$/, () => t("This engine has no table filter")],
+  [/^This engine has no column filter in the database$/, () => t("This engine has no column filter in the database")],
+  [/^The schema could not be read recently; not trying again yet\.$/, () => t("The schema could not be read recently; not trying again yet.")],
+  [/^Reading the schema took too long$/, () => t("Reading the schema took too long")],
+  [/^Timed out after (\d+(?:\.\d+)?) s connecting to (.+)\.$/, (m) => t("Timed out after {0} s connecting to {1}.", m[1]!, m[2]!)],
+  [/^Environment variable not set: (.+)$/, (m) => t("Environment variable not set: {0}", m[1]!)],
+  [/^Table not found: (.+)$/, (m) => t("Table not found: {0}", m[1]!)],
 ];
 
 /** The message in the UI language when RizomaDB wrote it; anything else (a server's own text) passes through unchanged. */
@@ -147,3 +158,14 @@ export function friendly(message: string): string {
 
 /** Risk reasons arrive joined with "; ". */
 export const friendlyReasons = (reason: string): string => reason.split("; ").map(friendly).join("; ");
+
+/** A server message is mostly the user's own text (DBMS_OUTPUT): only the lines a driver wrote around it are translated. */
+export function serverMessage(text: string, level?: "info" | "warning"): string {
+  let s = text.replace(/\n… (\d+) more line\(s\) of server output were not kept\.$/, (_m, n: string) => `\n${t("… {0} more line(s) of server output were not kept.", n)}`);
+  if (level) {
+    s = s.replace(/^(PROCEDURE|FUNCTION|PACKAGE BODY|PACKAGE|TRIGGER|TYPE BODY|TYPE) (.+) was created with compilation (errors|warnings):/,
+      (_m, type: string, name: string, kind: string) => (kind === "errors" ? t("{0} {1} was created with compilation errors:", type, name) : t("{0} {1} was created with compilation warnings:", type, name)))
+      .replace(/^Line (\d+), column (\d+): /gm, (_m, line: string, col: string) => t("Line {0}, column {1}: ", line, col));
+  }
+  return s;
+}

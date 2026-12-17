@@ -173,6 +173,10 @@ class MysqlConnection implements Connection {
         return [...out.values()];
       },
       listSchemas: async () => (await q("select schema_name n from information_schema.schemata where schema_name not in ('mysql','sys','performance_schema','information_schema') order by 1")).map((r) => String(r.n)),
+      estimateRows: async (ref) => {
+        const r = await q("select table_rows n from information_schema.tables where table_schema = coalesce(?, database()) and table_name = ? and table_type = 'BASE TABLE'", [ref.schema ?? null, ref.name]);
+        return r[0]?.n == null ? undefined : Number(r[0].n);
+      },
       listTables: async (schema) => (await q(
         "select table_schema s, table_name n, table_type t from information_schema.tables where table_schema = coalesce(?, database()) order by 2", [schema ?? null]))
         .map((r): TableInfo => ({ schema: String(r.s), name: String(r.n), kind: r.t === "VIEW" ? "view" : "table" })),

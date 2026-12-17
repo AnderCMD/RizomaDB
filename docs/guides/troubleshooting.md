@@ -2,7 +2,7 @@
 
 # Troubleshooting
 
-**I cannot edit a cell.** Only tables opened from the tree are editable: with a primary key, MongoDB documents, or (on SQLite, PostgreSQL, MySQL, SQL Server and Oracle) tables without a primary key whose rows can be told apart. Views, custom queries, a query line you edited and read-only connections are not; the grid explains which applies. Make sure the connection is not read-only and the environment is not `prod` with read-only protection.
+**I cannot edit a cell.** Tables opened from the tree, and `SELECT * FROM table …` queries of one table, are editable: with a primary key, MongoDB documents, or (on SQLite, PostgreSQL, MySQL, SQL Server and Oracle) tables without a primary key whose rows can be told apart. Views, other queries and read-only connections are not; the grid explains which applies. Make sure the connection is not read-only and the environment is not `prod` with read-only protection.
 
 **The connection fails on localhost with a TLS error.** For `localhost` the form unchecks TLS by default. If you saved a connection earlier with TLS on, edit it or create it again. Real servers usually need TLS on; see the engine's page.
 
@@ -24,9 +24,9 @@
 
 **A statement takes long to start right after connecting (Oracle and other large dictionaries).** Completion and diagnostics read the data dictionary through the same session as your statements, which the engine runs one at a time. That reading waits while a statement of yours runs and is split into small queries, so your statement waits for one of them at most, not for the whole schema. The reading gets 60 seconds of dictionary work in total and, if it fails or is too slow, it is not retried for 2 minutes. Statements you run yourself are not limited by that.
 
-**A connection I was using shows as disconnected.** After `rizomadb.connections.idleMinutes` minutes without use (30 by default) it is closed on purpose; press **Reconnect** in the notification or just run something. Set the setting to `0` to keep connections open.
+**A connection I was using shows as disconnected.** Opening another connection closes it while `rizomadb.connections.singleActive` is on (the default), and `rizomadb.connections.idleMinutes`, when you set it above `0`, closes it after that many minutes without use. Either way it reconnects when you run something.
 
-**Oracle says "NJS-138" or that the server is too old.** RizomaDB connects without the Oracle Client, which needs Oracle Database 12.1 or later. Older servers are not supported.
+**Oracle older than 12.1 (11g, "NJS-138").** RizomaDB switches by itself to its compatibility mode, which uses the Oracle JDBC driver that comes with the extension: nothing to install except Java 8 or later. If it says that no Java runtime was found, install one (any vendor) or point `rizomadb.oracle.javaPath` at its `java` executable. If the compatibility process ends unexpectedly, the message carries Java's last error line. Details: [Oracle](../engines/oracle.md#oracle-11g-and-older-compatibility-mode).
 
 **A screen says "Could not register service worker" or stays blank.** This is a VS Code problem, not an extension one: close every VS Code window and open it again. If it repeats, quit VS Code and delete its `Service Worker` cache folder (on macOS, `~/Library/Application Support/Code/Service Worker`).
 

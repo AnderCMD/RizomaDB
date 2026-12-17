@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
+import { BUILTIN_ENVIRONMENTS } from "../lib/environments.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -47,11 +49,11 @@ export function registerImportWizard(mgr: ConnectionManager, reg: (id: string, f
       const a = await vscode.window.showQuickPick([{ label: t("Import without passwords (recommended)"), v: false }, { label: t("Also store the passwords in secure storage"), v: true }], { title: t("The source contains passwords") });
       if (!a) return; keepSecrets = a.v;
     }
-    const env = await vscode.window.showQuickPick([{ label: "dev" }, { label: "staging" }, { label: "prod", description: t("read-only by default") }], { title: t("Environment for the imported connections") });
+    const env = await vscode.window.showQuickPick(BUILTIN_ENVIRONMENTS.map((id) => ({ label: envLabel(id), id, ...(id === "prod" ? { description: t("read-only by default") } : {}) })), { title: t("Environment for the imported connections") });
     if (!env) return;
     for (const c of chosen.map((x) => found[x.i]!)) {
       const secrets = keepSecrets ? c.secrets : {};
-      await mgr.add({ id: randomUUID(), name: c.name, driver: c.driver, environment: env.label, readOnly: false, tags: ["imported"], secretKeys: Object.keys(secrets), values: { ...c.options, ...secrets } });
+      await mgr.add({ id: randomUUID(), name: c.name, driver: c.driver, environment: env.id, readOnly: false, tags: ["imported"], secretKeys: Object.keys(secrets), values: { ...c.options, ...secrets } });
     }
     refresh();
     void vscode.window.showInformationMessage(t("Imported {0} connection(s). {1}", chosen.length, keepSecrets ? "" : t("Passwords were left out: you will be asked when you first connect.")));

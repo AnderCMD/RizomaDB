@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { cpSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 
 const common = { bundle: true, minify: false, sourcemap: true, logLevel: "info" };
 await build({
@@ -26,3 +26,7 @@ for (const name of ["er", "designer", "metrics", "connect", "settings", "history
   await build({ ...common, entryPoints: [`src/ui/webview/${name}.ts`], outfile: `dist/${name}.js`, platform: "browser", format: "iife", target: "es2022" });
 }
 cpSync("src/ui/webview/webview.css", "dist/webview.css");
+// Oracle compatibility mode (servers before 12.1): the JDBC bridge and Oracle's JDBC driver, built by the driver package.
+const jdbc = "../../packages/drivers/oracle/dist/jdbc";
+if (!existsSync(`${jdbc}/ojdbc8.jar`)) throw new Error("Build @rizomadb/driver-oracle first: its dist/jdbc is missing");
+cpSync(jdbc, "dist/jdbc", { recursive: true });

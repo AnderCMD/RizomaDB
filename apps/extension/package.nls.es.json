@@ -9,6 +9,7 @@
   "cmd.runSelection": "Ejecutar selección",
   "cmd.cancelQuery": "Cancelar consulta en curso",
   "cmd.openTable": "Abrir datos de la tabla",
+  "cmd.openSource": "Abrir el código fuente",
   "cmd.openHistory": "Abrir historial de consultas",
   "cmd.toggleReadOnly": "Alternar solo lectura",
   "cmd.buildQuery": "Construir una consulta…",
@@ -21,10 +22,11 @@
   "cmd.deleteConnection": "Eliminar conexión",
   "cmd.refresh": "Actualizar",
   "cfg.confirmDestructive": "Pedir confirmación antes de sentencias destructivas (DROP, TRUNCATE, UPDATE/DELETE sin WHERE). El bloqueo por solo lectura nunca depende de este ajuste.",
-  "cfg.prodReadOnly": "Tratar las conexiones etiquetadas `prod` como de solo lectura.",
+  "cfg.prodReadOnly": "Tratar las conexiones de Producción como de solo lectura. Cada una se puede volver editable con el botón del candado (y de nuevo de solo lectura) cuando necesites cambiar algo.",
   "cfg.maxRows": "Máximo de filas que se conservan en una vista de resultados sumando todas las páginas cargadas.",
   "cfg.timeout": "Tiempo de espera de consultas en segundos (0 = sin límite).",
   "cfg.idleMinutes": "Cierra una conexión que nadie ha usado durante estos minutos; se reconecta la próxima vez que la uses (0 = no cerrar automáticamente).",
+  "cfg.singleActive": "Mantiene abierta una sola conexión a la vez: al abrir otra se cierran las demás (la que esté ejecutando una sentencia sigue abierta hasta que termine). Cada una se reconecta la próxima vez que la uses.",
   "cfg.historyEnabled": "Registrar las sentencias ejecutadas en un historial local (los secretos se redactan).",
   "cfg.retention": "Días que se conservan las entradas del historial.",
   "cmd.review": "Revisar cambios pendientes",
@@ -84,7 +86,7 @@
   "cfg.language": "Idioma de las pantallas y mensajes de RizomaDB: `auto` sigue el idioma de VS Code, o fuerza `en` o `es`. Los nombres de comandos y ajustes siempre siguen a VS Code.",
   "cfg.resultsLocation": "Dónde aparecen los resultados y las tablas abiertas: `bottom` (mitad inferior bajo el editor, por defecto), `full` (toda el área del editor) o `beside` (al lado del editor).",
   "cfg.groupByFamily": "Agrupa las conexiones del árbol por tipo de motor (relacional, documentos, clave-valor…).",
-  "cfg.environments": "Entornos adicionales además de dev, staging y prod, p. ej. `{ \"name\": \"qa\", \"protection\": \"confirm\" }`. Protección: `none`, `confirm` (preguntar antes de cada escritura) o `readOnly` (bloquear escrituras). También puedes crear uno desde la pantalla Nueva conexión.",
+  "cfg.environments": "Entornos adicionales además de Dev, QA, Staging y Producción, p. ej. `{ \"name\": \"uat\", \"protection\": \"confirm\" }`. Protección: `none`, `confirm` (preguntar antes de cada escritura) o `readOnly` (bloquear escrituras). También puedes crear uno desde la pantalla Nueva conexión.",
   "cfg.pageSize": "Filas cargadas por página en los resultados de consulta. «Cargar más» en la vista de resultados trae la siguiente página en todos los motores.",
   "cfg.keysetPaging": "Pagina las tablas por su clave primaria en vez de saltar filas. «Cargar más» empieza justo después de la última fila, así que sigue rápido en tablas grandes. Al abrir una tabla se ordena por su clave. Solo SQLite, PostgreSQL, MySQL, SQL Server y Oracle; los demás motores y las tablas sin clave primaria siguen saltando filas. Un orden propio en el filtro también salta filas.",
   "cfg.applyImmediately": "Guarda cada edición de celda en cuanto la confirmas, sin pulsar Aplicar. En conexiones `dev` se aplica sin preguntar; los demás entornos siguen preguntando, y las políticas y el solo lectura siempre se respetan.",
@@ -115,5 +117,7 @@
   "walk.edit.title": "Edita datos con seguridad",
   "walk.edit.desc": "Haz doble clic en una celda, revisa los cambios pendientes y aplícalos en una sola transacción. La guía te lo explica paso a paso.\n[Abrir la guía](command:rizomadb.openGuide)",
   "walk.settings.title": "Hazlo tuyo",
-  "walk.settings.desc": "Idioma, dónde se abren los resultados, entornos y protecciones.\n[Abrir la configuración](command:rizomadb.openSettings)"
+  "walk.settings.desc": "Idioma, dónde se abren los resultados, entornos y protecciones.\n[Abrir la configuración](command:rizomadb.openSettings)",
+  "cfg.oracleJavaPath": "Java que se usa para conectar con Oracle Database anterior a 12.1 (modo de compatibilidad, con el driver JDBC incluido en RizomaDB). Déjalo vacío para usar `JAVA_HOME` o `java` del `PATH`. Java 8 o posterior.",
+  "cfg.productionBand": "Marca con una franja roja en el borde izquierdo los editores vinculados a una conexión de Producción, y en rojo la conexión en la barra de estado."
 }

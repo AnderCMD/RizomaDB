@@ -2,7 +2,7 @@
 
 # HydraDB
 
-**Status:** experimental (shown with an Experimental badge). **Level:** 2 · **Versions tested:** `ghcr.io/hydra-db/hydradb:latest` (image built 2026-09-29, HydraDB 0.1.x logs, HTTP query API `v1`), single node, plaintext. Other versions, clusters and TLS deployments are **not tested**.
+**Status:** experimental (shown with an Experimental badge). **Level:** 2 · **Versions tested:** `ghcr.io/hydra-db/hydradb:latest` (image built 2026-12-15, pinned in CI by digest `sha256:dad3ed19…`, HydraDB 0.1.x logs, HTTP query API `v1`), single node, plaintext. Other versions, clusters and TLS deployments are **not tested**.
 
 HydraDB is a graph database on object storage that speaks OpenCypher over Bolt and over an HTTP query API ([github.com/hydra-db/hydradb](https://github.com/hydra-db/hydradb), AGPL-3.0). Not to be confused with Hydra, the Postgres-based warehouse.
 
@@ -17,7 +17,7 @@ Cells are typed by the server: `vertex_id` and `integer` keep full 64-bit precis
 
 ## Limits (honest)
 - **The tree only shows the labels you list in the connection** ("Labels to show in the tree"). HydraDB has no `CALL db.labels()`, so labels, properties and relationship types cannot be discovered. Opening a label runs `MATCH (n:Label) RETURN n.id AS id`; write your own query to see other properties.
-- HydraDB accepts a **subset** of OpenCypher: no `RETURN n`, no `RETURN *`, no arithmetic in `RETURN`, writes only as edge patterns or `UNWIND` batches, and more (see the server's `USING-HYDRADB.md`). The driver passes your statement through and shows the server's message.
+- HydraDB accepts a **subset** of OpenCypher: no procedures such as `CALL db.labels()`, writes only as edge patterns or `UNWIND` batches, and more (see the server's `USING-HYDRADB.md`). The driver passes your statement through and shows the server's message.
 - Existence checks on bare ids are unreliable by design of the server (an id-anchored `MATCH` returns a phantom row): anchor on a label.
 - No `EXPLAIN` viewer and no ER/design tools.
 

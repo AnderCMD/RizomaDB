@@ -1,4 +1,5 @@
 import { HostToHistory } from "../../historyMessages.js";
+import { envName } from "../../lib/environments.js";
 import { tr } from "./i18n.js";
 import { el, icon, iconButton, enableTips } from "./ui.js";
 
@@ -49,7 +50,7 @@ function fill() {
     star.setAttribute("aria-pressed", String(x.starred));
     const run = iconButton("refresh", x.canRun ? tr("Run again") : tr("The connection no longer exists"), () => send({ type: "run", i: x.i }), { primary: x.canRun });
     run.disabled = !x.canRun;
-    head.append(el("span", { class: `chip ${saved ? "" : ok ? "pass" : "fail"}` }, saved ? tr("Saved") : `${ok ? "✓" : "✗"} ${ok ? tr("OK") : x.status}`), el("strong", {}, x.connectionName), el("span", { class: `chip env-${x.environment}` }, x.environment.toUpperCase()),
+    head.append(el("span", { class: `chip ${saved ? "" : ok ? "pass" : "fail"}` }, saved ? tr("Saved") : `${ok ? "✓" : "✗"} ${ok ? tr("OK") : x.status}`), el("strong", {}, x.connectionName), el("span", { class: `chip env-${x.environment}` }, envName(x.environment, tr("Production"))),
       el("span", { class: "muted" }, saved ? d.toLocaleTimeString() : `${d.toLocaleTimeString()} · ${tr("{0} rows", x.rowCount.toLocaleString())} · ${tr("{0} ms", Math.round(x.durationMs))}`), el("span", { class: "grow" }),
       star, iconButton("external", tr("Open in an editor"), () => send({ type: "open", i: x.i })), run,
       iconButton("copy", tr("Copy the query"), () => send({ type: "copy", i: x.i })));

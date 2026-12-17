@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { envLabel } from "../lib/envLabel.js";
 import { collect } from "@rizomadb/driver-api";
 import { decideEffective, type EffectivePolicy } from "@rizomadb/core";
 import { buildModel, columnStatements, type ColumnOp, type Dialect } from "@rizomadb/schema-tools";
@@ -48,7 +49,7 @@ export async function runColumnAction(
     if (!decision.allowed) { void vscode.window.showErrorMessage(decision.reason ? friendly(decision.reason) : t("Blocked by policy")); return false; }
   }
   const destructive = runnable.some((s) => s.destructive);
-  const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: apply {2} DDL statement(s)?", profile.environment.toUpperCase(), profile.name, runnable.length),
+  const ok = await vscode.window.showWarningMessage(t("[{0}] {1}: apply {2} DDL statement(s)?", envLabel(profile.environment), profile.name, runnable.length),
     { modal: true, detail: runnable.map((s) => `${s.destructive ? "⚠ " : ""}${s.sql}`).join("\n").slice(0, 1800) }, destructive ? t("Apply (destructive)") : t("Apply"));
   if (!ok) return false;
 

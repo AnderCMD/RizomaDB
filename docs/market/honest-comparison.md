@@ -9,13 +9,13 @@ Based on a review of the competitors' public listings (checked 2026-10-20) and o
 | License | Apache-2.0, all code open | Proprietary product | New versions closed | MIT |
 | Paid tiers | None | Pro/Team | Not verified | None |
 | Telemetry | None; asserted by a zero-socket test | Anonymous (follows VS Code setting) | Anonymous, own opt-out | Not found |
-| Maturity | 1.0.0, newly released, not yet tested by other people | Widely used | Widely used | Widely used |
+| Maturity | 1.4, young, not yet tested by other people | Widely used | Widely used | Widely used |
 | Engines with real-engine tests | 18 drivers covering 25 engines: SQLite, PostgreSQL (+CockroachDB, YugabyteDB), MySQL/MariaDB (+TiDB), SQL Server, Oracle, MongoDB, Redis/Valkey, ClickHouse, Elasticsearch/OpenSearch, DuckDB, Neo4j, DynamoDB Local, InfluxDB 2 and 3, Cassandra/ScyllaDB, Firestore emulator, Trino, HydraDB (experimental) | "90+" per their listing | See listing | Many via drivers |
 
 ## Where RizomaDB is not (yet) competitive
-- **Breadth**: fewer engines than DBCode's listing; real cloud accounts (AWS, Google Cloud, Atlas, managed PostgreSQL/MySQL) were never tested; Redshift, Snowflake and BigQuery are not implemented; Level 3 engines and a JDBC/ODBC bridge do not exist.
+- **Breadth**: fewer engines than DBCode's listing; real cloud accounts (AWS, Google Cloud, Atlas, managed PostgreSQL/MySQL) were never tested; Redshift, Snowflake and BigQuery are not implemented; Level 3 engines and a general JDBC/ODBC bridge do not exist (JDBC is used only for Oracle older than 12.1, with the bundled Oracle driver).
 - **Little human testing so far**: the automated end-to-end test activates it in a real VS Code and checks the commands and editor lenses, the screens pass axe in light and dark, and the owner did a manual screen-reader pass on macOS, Windows and Linux with no problems found; there is no independent accessibility audit.
-- **Distribution**: as a GitHub release only (checksums, SBOM, build provenance).
+- **Distribution**: the VS Code Marketplace and GitHub releases (checksums, SBOM, build provenance); Open VSX not yet.
 - **DuckDB** needs a platform-specific native module: it ships only in the per-platform VSIX files, which are built by the release workflow (only two of the six were run).
 - Community: none yet.
 - Some features are young: HydraDB is experimental; paging works on every engine by re-running the query and skipping rows, which is slower for very deep pages than a native cursor (an optional setting pages by primary key on five SQL engines).

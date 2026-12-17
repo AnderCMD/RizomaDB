@@ -14,7 +14,7 @@ code --install-extension AnderCMD.rizomadb-client
 To install a specific build instead, download the `.vsix` file from the latest [GitHub release](https://github.com/AnderCMD/RizomaDB/releases) and install it:
 
 ```bash
-code --install-extension rizomadb-client-1.3.0.vsix
+code --install-extension rizomadb-client-1.4.0.vsix
 ```
 
 To build it yourself:
@@ -30,7 +30,7 @@ It also installs in VSCodium, Cursor and Windsurf (use their own `--install-exte
 1. Click the RizomaDB icon in the activity bar, then the **+** button (or run **RizomaDB: New Connection**).
 2. Pick your engine by its logo. Use the search box if the list is long.
 3. The form is already filled with the usual values for that engine (host `localhost`, the default port, the typical user). Change only what differs, and add the password.
-4. Choose the **environment**: `dev`, `staging`, `prod`, or **New environment…** for your own (for example `qa`). Production asks before writing; see [Connections](connections.md).
+4. Choose the **environment**: **Dev**, **QA**, **Staging**, **Production**, or **New environment…** for your own (for example `uat`). Production asks before writing; see [Connections](connections.md).
 5. **Test connection** checks it without saving. **Save connection** stores it. If it cannot connect, you can still choose **Save without connecting**.
 
 ## 3. Explore

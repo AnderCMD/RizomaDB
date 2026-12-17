@@ -37,7 +37,8 @@ export type ResultEvent =
   | { type: "columns"; columns: ColumnInfo[] }
   | { type: "rows"; rows: Value[][] }
   | { type: "done"; rowCount: number; affectedRows?: number; durationMs: number }
-  | { type: "message"; text: string };
+  /** Text the server or the driver reports beside the result (Oracle DBMS_OUTPUT, compilation errors, notes); "warning" asks to show it prominently. */
+  | { type: "message"; text: string; level?: "info" | "warning" };
 
 export interface ExecuteRequest {
   sql: string;
@@ -59,6 +60,12 @@ export interface ForeignKey {
   to: { schema?: string; table: string; columns: string[] };
 }
 
+/** Another name for a table or view (Oracle). `schema` is the owner, or PUBLIC. */
+export interface SynonymInfo { schema?: string; name: string; target: { schema?: string; name: string } }
+
+/** Stored code (Oracle): a procedure, a function or a package. `valid` is false when it last compiled with errors. */
+export interface RoutineInfo { schema?: string; name: string; type: "procedure" | "function" | "package"; valid: boolean }
+
 export interface IndexInfo {
   name: string;
   schema?: string;
@@ -74,6 +81,14 @@ export interface IntrospectionApi {
   /** Every table/view of the schema with its columns, in one round trip (used by completion). */
   describeSchema?(schema?: string): Promise<TableInfo[]>;
   foreignKeys?(schema?: string): Promise<ForeignKey[]>;
+  /** Synonyms owned by the schema, plus the public ones that point into user schemas when it is the current one. */
+  synonyms?(schema?: string): Promise<SynonymInfo[]>;
+  /** The row count the engine's statistics give for a table, without reading it; undefined when it has none (never analyzed). */
+  estimateRows?(ref: TableRef): Promise<number | undefined>;
+  /** Procedures, functions and packages of the schema. */
+  routines?(schema?: string): Promise<RoutineInfo[]>;
+  /** The source of a routine as a script that recreates it (a package: its specification and its body). */
+  routineSource?(ref: { schema?: string; name: string; type: RoutineInfo["type"] }): Promise<string>;
   listSchemas(): Promise<string[]>;
   listTables(schema?: string): Promise<TableInfo[]>;
   describeTable(ref: TableRef): Promise<TableInfo>;
