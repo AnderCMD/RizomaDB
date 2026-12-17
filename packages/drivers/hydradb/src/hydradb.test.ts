@@ -86,7 +86,8 @@ describe.skipIf(!up)("hydradb driver", () => {
 
   it("types syntax errors, unsupported constructs and bad credentials", async () => {
     await expect(run(conn, "SELEC nope")).rejects.toMatchObject({ name: "DriverError", kind: "syntax" });
-    await expect(run(conn, "MATCH (n:RzPerson) RETURN n LIMIT 1")).rejects.toMatchObject({ kind: "syntax" });
+    // Images from 2026-12-15 accept RETURN n, RETURN * and arithmetic; procedures are still refused.
+    await expect(run(conn, "CALL db.labels()")).rejects.toMatchObject({ kind: "syntax" });
     await expect(hydradbDriver.connect({ ...cfg, token: "wrong-token-wrong-token-wrong" }, { log() {} })).rejects.toMatchObject({ kind: "authentication" });
     await expect(hydradbDriver.connect({ ...cfg, token: "" }, { log() {} })).rejects.toMatchObject({ kind: "authentication" });
     await expect(hydradbDriver.connect({ ...cfg, port: 1 }, { log() {} })).rejects.toMatchObject({ kind: "connection" });

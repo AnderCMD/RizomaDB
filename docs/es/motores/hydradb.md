@@ -2,7 +2,7 @@
 
 # HydraDB
 
-**Estado:** experimental (se muestra con una insignia Experimental). **Nivel:** 2 · **Versiones probadas:** `ghcr.io/hydra-db/hydradb:latest` (imagen del 2026-09-29, registros de HydraDB 0.1.x, API de consultas HTTP `v1`), un solo nodo, sin cifrar. Otras versiones, clústeres y despliegues con TLS **no están probados**.
+**Estado:** experimental (se muestra con una insignia Experimental). **Nivel:** 2 · **Versiones probadas:** `ghcr.io/hydra-db/hydradb:latest` (imagen del 2026-12-15, registros de HydraDB 0.1.x, API de consultas HTTP `v1`), un solo nodo, sin cifrar. Otras versiones, clústeres y despliegues con TLS **no están probados**.
 
 HydraDB es una base de datos de grafos sobre almacenamiento de objetos que habla OpenCypher por Bolt y por una API de consultas HTTP ([github.com/hydra-db/hydradb](https://github.com/hydra-db/hydradb), AGPL-3.0). No hay que confundirla con Hydra, el almacén de datos basado en Postgres.
 
@@ -17,7 +17,7 @@ Las celdas las tipa el servidor: `vertex_id` e `integer` conservan los 64 bits c
 
 ## Límites (con honestidad)
 - **El árbol solo muestra las etiquetas que listas en la conexión** («Labels to show in the tree»). HydraDB no tiene `CALL db.labels()`, así que no se pueden descubrir etiquetas, propiedades ni tipos de relación. Abrir una etiqueta ejecuta `MATCH (n:Label) RETURN n.id AS id`; escribe tu propia consulta para ver otras propiedades.
-- HydraDB acepta un **subconjunto** de OpenCypher: no hay `RETURN n`, ni `RETURN *`, ni aritmética en `RETURN`, las escrituras solo como patrones de aristas o lotes `UNWIND`, y más (consulta `USING-HYDRADB.md` del servidor). El driver pasa tu sentencia tal cual y muestra el mensaje del servidor.
+- HydraDB acepta un **subconjunto** de OpenCypher: no hay procedimientos como `CALL db.labels()`, las escrituras solo como patrones de aristas o lotes `UNWIND`, y más (consulta `USING-HYDRADB.md` del servidor). El driver pasa tu sentencia tal cual y muestra el mensaje del servidor.
 - Las comprobaciones de existencia sobre ids sueltos no son fiables por diseño del servidor (un `MATCH` anclado a un id devuelve una fila fantasma): ancla la consulta a una etiqueta.
 - Sin visor de `EXPLAIN` ni herramientas de ER o diseño.
 
