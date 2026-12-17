@@ -1,7 +1,7 @@
 # Graph Report - RizomaDB  (2026-12-17)
 
 ## Corpus Check
-- 413 files · ~231,792 words
+- 413 files · ~231,803 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d434cf91`
+- Built from commit: `7ac7477e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -182,13 +182,13 @@
 - rizomadb.table.openRows
 - extension.ts
 - AuditLog
-- rizomadb.connections.singleActive
+- properties
 - config.mts
 - rizomadb.format.linesBetweenQueries
 - rizomadb.format.denseOperators
 - rizomadb.format.newlineBeforeSemicolon
 - rizomadb.ai.enabled
-- rizomadb.ai.endpoint
+- rizomadb.editor.highlightStatement
 - rizomadb.ai.model
 - untrustedWorkspaces
 - rizomadb.ai.redactLiterals
@@ -248,11 +248,11 @@
 - take-screenshots.mjs
 - @rizomadb/driver-trino
 - tr
-- properties
+- rizomadb.connections.idleMinutes
 - @rizomadb/schema-tools
 - mysql.test.ts
+- rizomadb.history.enabled
 - rizomadb.edit.withoutPrimaryKey
-- rizomadb.editor.productionBand
 - gen-reference.mjs
 - test-engines/src/index.ts
 - Provider
@@ -322,8 +322,8 @@ Cohesion: 0.06
 Nodes (48): checkHostKey(), createHmacless(), entriesFor(), fingerprint(), formatEntry(), glob(), HostKeyDecision, HostKeyEntry (+40 more)
 
 ### Community 7 - "activate"
-Cohesion: 0.12
-Nodes (8): activate(), ConnectionManager, takeProxy(), takeSsh(), loadModel(), openConnectionScreen(), newConnectionWizard(), SecretStore
+Cohesion: 0.10
+Nodes (18): activate(), cfg(), ConnectionManager, OpenTunnel, takeProxy(), takeSsh(), fieldText(), loadPolicy() (+10 more)
 
 ### Community 8 - "influxdb3/src/index.ts"
 Cohesion: 0.11
@@ -394,8 +394,8 @@ Cohesion: 0.10
 Nodes (22): main(), loaders, loadMcpConfig(), Mask, McpConfig, formatValue(), checkAgentQuery(), defaultRule() (+14 more)
 
 ### Community 25 - "connections.ts"
-Cohesion: 0.16
-Nodes (10): CatalogProfile, DriverRegistry, base, memento(), setup(), Memento, OpenTunnel, SshSettings (+2 more)
+Cohesion: 0.18
+Nodes (9): CatalogProfile, DriverRegistry, base, memento(), setup(), Memento, SshSettings, TunnelFactory (+1 more)
 
 ### Community 26 - "catalog.ts"
 Cohesion: 0.21
@@ -571,7 +571,7 @@ Nodes (17): Capabilities, ColumnDef, ColumnInfo, DriverContext, EditTargetRef, E
 
 ### Community 69 - "explorer.ts"
 Cohesion: 0.10
-Nodes (21): ConnectForm, ConnectToHost, HostToConnect, short, Engine, EngineFamily, ENGINES, FAMILY_ORDER (+13 more)
+Nodes (20): ConnectForm, ConnectToHost, HostToConnect, short, Engine, EngineFamily, ENGINES, FAMILY_ORDER (+12 more)
 
 ### Community 70 - "mssql/package.json"
 Cohesion: 0.11
@@ -630,8 +630,8 @@ Cohesion: 0.18
 Nodes (11): bindingsDir, ext, nativeSource(), nodeApiDir, out, require, root, run() (+3 more)
 
 ### Community 84 - "effectiveLanguage"
-Cohesion: 0.11
-Nodes (26): GuideToHost, effectiveLanguage(), buildExport(), ImportResult, parseImport(), SettingSpec, specs, validSetting() (+18 more)
+Cohesion: 0.20
+Nodes (15): effectiveLanguage(), buildExport(), ImportResult, parseImport(), SettingSpec, specs, validSetting(), SettingsToHost (+7 more)
 
 ### Community 85 - "extension/package.json"
 Cohesion: 0.12
@@ -930,16 +930,16 @@ Cohesion: 0.40
 Nodes (5): rizomadb.table.openRows, default, markdownDescription, minimum, type
 
 ### Community 165 - "extension.ts"
-Cohesion: 0.08
-Nodes (22): cfg(), makeRegistry(), KDF, key(), seal(), SealedCatalogError, profiles, unseal() (+14 more)
+Cohesion: 0.09
+Nodes (18): makeRegistry(), KDF, key(), seal(), SealedCatalogError, profiles, unseal(), formatValue() (+10 more)
 
 ### Community 166 - "AuditLog"
 Cohesion: 0.27
 Nodes (4): AuditEntry, AuditLog, AuditOptions, stripLiterals()
 
-### Community 167 - "rizomadb.connections.singleActive"
-Cohesion: 0.50
-Nodes (4): rizomadb.connections.singleActive, default, markdownDescription, type
+### Community 167 - "properties"
+Cohesion: 0.13
+Nodes (15): properties, title, configuration, rizomadb.ai.endpoint, rizomadb.connections.singleActive, rizomadb.editor.productionBand, default, markdownDescription (+7 more)
 
 ### Community 168 - "config.mts"
 Cohesion: 0.40
@@ -961,9 +961,9 @@ Nodes (5): rizomadb.format.newlineBeforeSemicolon, default, markdownDescription,
 Cohesion: 0.50
 Nodes (4): rizomadb.ai.enabled, default, markdownDescription, type
 
-### Community 173 - "rizomadb.ai.endpoint"
+### Community 173 - "rizomadb.editor.highlightStatement"
 Cohesion: 0.50
-Nodes (4): rizomadb.ai.endpoint, default, markdownDescription, type
+Nodes (4): rizomadb.editor.highlightStatement, default, markdownDescription, type
 
 ### Community 174 - "rizomadb.ai.model"
 Cohesion: 0.50
@@ -1069,21 +1069,21 @@ Nodes (5): base, head, run(), server, shot()
 Cohesion: 0.13
 Nodes (55): tr(), announce(), autosize(), beginEdit(), bigText(), cellMenu(), chipNode(), columnsMenu() (+47 more)
 
-### Community 263 - "properties"
-Cohesion: 0.12
-Nodes (16): properties, title, configuration, rizomadb.connections.idleMinutes, rizomadb.editor.highlightStatement, rizomadb.history.enabled, default, markdownDescription (+8 more)
+### Community 263 - "rizomadb.connections.idleMinutes"
+Cohesion: 0.40
+Nodes (5): rizomadb.connections.idleMinutes, default, markdownDescription, minimum, type
 
 ### Community 265 - "mysql.test.ts"
 Cohesion: 0.40
 Nodes (3): mysqlDriver, base, port
 
+### Community 266 - "rizomadb.history.enabled"
+Cohesion: 0.50
+Nodes (4): rizomadb.history.enabled, default, markdownDescription, type
+
 ### Community 268 - "rizomadb.edit.withoutPrimaryKey"
 Cohesion: 0.50
 Nodes (4): rizomadb.edit.withoutPrimaryKey, default, markdownDescription, type
-
-### Community 269 - "rizomadb.editor.productionBand"
-Cohesion: 0.50
-Nodes (4): rizomadb.editor.productionBand, default, markdownDescription, type
 
 ### Community 273 - "gen-reference.mjs"
 Cohesion: 0.21
@@ -1102,8 +1102,8 @@ Cohesion: 0.38
 Nodes (5): Api, envReferences(), registerMcpProvider(), registerMcpServerDefinitionProvider(), StdioDefinition
 
 ### Community 322 - "t"
-Cohesion: 0.11
-Nodes (31): DesignerToHost, bundle, BUNDLE_OF, format(), initI18n(), t(), UI_LANGUAGES, UiLanguage (+23 more)
+Cohesion: 0.09
+Nodes (38): DesignerToHost, GuideToHost, bundle, BUNDLE_OF, format(), initI18n(), t(), UI_LANGUAGES (+30 more)
 
 ### Community 337 - "rizomadb.security.prodReadOnlyByDefault"
 Cohesion: 0.50
@@ -1114,7 +1114,7 @@ Cohesion: 0.50
 Nodes (4): rizomadb.audit.includeValues, default, markdownDescription, type
 
 ## Knowledge Gaps
-- **1426 isolated node(s):** `server`, `base`, `head`, `here`, `base` (+1421 more)
+- **1426 isolated node(s):** `here`, `base`, `vscode`, `assert`, `common` (+1421 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1122,12 +1122,12 @@ Nodes (4): rizomadb.audit.includeValues, default, markdownDescription, type
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Value` connect `Value` to `export.ts`, `hydradb/src/index.ts`, `types.ts`, `extension.ts`, `mongodb/src/index.ts`, `redis/src/index.ts`, `influxdb3/src/index.ts`, `tools.test.ts`, `ExecuteRequest`, `PendingEdits`, `neo4j/src/index.ts`, `server.ts`, `mssql/src/index.ts`, `oracle/src/index.ts`, `tableQuery.ts`?**
-  _High betweenness centrality (0.157) - this node is a cross-community bridge._
+  _High betweenness centrality (0.165) - this node is a cross-community bridge._
 - **Why does `k()` connect `k` to `completion.ts`, `mongodb/src/index.ts`, `connect.ts`, `nosqlCommands.ts`, `activate`, `tr`, `firestore/src/index.ts`, `core/src/index.ts`, `jdbcUrl.ts`, `influxdb3/src/index.ts`, `dynamodb/src/index.ts`, `webview/er.ts`, `elasticsearch/src/index.ts`, `designer.ts`, `catalog.ts`, `tableQuery.ts`?**
-  _High betweenness centrality (0.118) - this node is a cross-community bridge._
+  _High betweenness centrality (0.132) - this node is a cross-community bridge._
 - **Why does `keywords` connect `keywords` to `mongodb/src/index.ts`, `extension/package.json`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
-- **What connects `server`, `base`, `head` to the rest of the system?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
+- **What connects `here`, `base`, `vscode` to the rest of the system?**
   _1426 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.023195876288659795 - nodes in this community are weakly interconnected._
