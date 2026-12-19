@@ -878,8 +878,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
   reg("rizomadb.reviewPendingChanges", () => reviewChanges());
   reg("rizomadb.applyChanges", () => applyPending());
   reg("rizomadb.discardChanges", () => { session?.s.pending.clear(); pushPending(); });
-  reg("rizomadb.toggleReadOnly", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.toggleReadOnly", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     const p = n.profile;
     if (mgr.isShared(p.id)) { void vscode.window.showInformationMessage(t("This connection comes from a shared catalog and cannot be changed here.")); return; }
     if (!mgr.isReadOnly(p)) { await mgr.setEditable(p.id, false); return; }
@@ -920,8 +920,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
     } catch (e) { void vscode.window.showErrorMessage(e instanceof BuilderError ? friendly(e.message) : (e as Error).message); }
   });
-  reg("rizomadb.readOnlyUser", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.readOnlyUser", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     const key = engineOf(n.profile)?.key ?? n.profile.driver;
     if (!supportsReadOnlyUser(key)) { void vscode.window.showInformationMessage(t("A read-only user script is not available for {0} yet.", engineOf(n.profile)?.name ?? n.profile.driver)); return; }
     const user = await vscode.window.showInputBox({ title: t("Name of the read-only account"), value: "rizoma_readonly", validateInput: (v) => (/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(v) ? undefined : t("Use letters, digits and underscores, starting with a letter or underscore.")) });
@@ -935,9 +935,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside });
     } catch (e) { void vscode.window.showErrorMessage(e instanceof ReadOnlyUserError ? t("That name cannot be used in the script.") : (e as Error).message); }
   });
-  reg("rizomadb.disconnect", async (n: Node) => { if (n.kind === "connection") { await mgr.disconnect(n.profile.id); schemaCache.invalidate(n.profile.id); explorer.collapse(n.profile.id); } });
-  reg("rizomadb.connect", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.disconnect", async (n?: Node) => { if (n?.kind === "connection") { await mgr.disconnect(n.profile.id); schemaCache.invalidate(n.profile.id); explorer.collapse(n.profile.id); } });
+  reg("rizomadb.connect", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     try { await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Connecting to {0}…", n.profile.name) }, () => mgr.connect(n.profile.id)); }
     catch (e) { void vscode.window.showErrorMessage(t("Could not connect to {0}: {1}", n.profile.name, friendly((e as Error).message))); }
   });
@@ -947,8 +947,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
     schemaCache.invalidate(); explorer.collapse();
     void vscode.window.showInformationMessage(open.length ? t("Disconnected {0} connections.", open.length) : t("No connection was open."));
   });
-  reg("rizomadb.deleteConnection", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.deleteConnection", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     if (mgr.isShared(n.profile.id)) { void vscode.window.showInformationMessage(t("'{0}' comes from the {1} catalog: edit the catalog file to remove it.", n.profile.name, mgr.sourceOf(n.profile.id) ?? "shared")); return; }
     const ok = await vscode.window.showWarningMessage(t("Delete connection '{0}'? Stored secrets are removed too.", n.profile.name), { modal: true }, t("Delete"));
     if (ok) await mgr.remove(n.profile.id);
