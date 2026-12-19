@@ -13,6 +13,10 @@ All notable changes are listed here, newest first. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Fixed
+- Connecting failed with “this.worker.channel?.unref is not a function” in editors whose extension host runs on Bun instead of Node (for example Antigravity). Every engine was affected, since each connection runs in a driver worker.
+- Connect, Disconnect, Toggle Read-Only, Read-Only User and Delete Connection no longer throw (“n.kind”) when run without a connection selected, for example from the Command Palette; they do nothing instead.
+
 ## [1.4.0] — 2026-12-17
 
 ### Added
