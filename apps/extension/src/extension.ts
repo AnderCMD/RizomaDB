@@ -24,7 +24,6 @@ import { tableProperties } from "./lib/tableProperties.js";
 import { openHistoryScreen } from "./ui/historyPanel.js";
 import { Favorites } from "./lib/favorites.js";
 import { buildSelect, kindOfNative, OPERATORS, BuilderError, type Condition } from "./lib/queryBuilder.js";
-import { seal, unseal, SealedCatalogError, MIN_PASSPHRASE } from "./lib/encryptedCatalog.js";
 import { readOnlyUserScript, supportsReadOnlyUser, ReadOnlyUserError } from "./lib/readOnlyUser.js";
 import { customEnvironmentPolicy } from "./lib/environments.js";
 import { databaseOf } from "./lib/connectionInfo.js";
@@ -50,6 +49,7 @@ import { registerAdminCommands } from "./ui/adminCommands.js";
 import { registerAiCommands } from "./ui/aiCommands.js";
 import { registerMcpProvider } from "./ui/mcpProvider.js";
 import { registerImportWizard } from "./ui/importWizard.js";
+import { registerConnectionTransfer } from "./ui/connectionTransfer.js";
 import { SchemaCache, DIALECT_OF } from "./lib/schemaCache.js";
 import { bindParameters, explain, findParameters, stripComments } from "@rizomadb/sql";
 import { createWriteStream } from "node:fs";
@@ -870,6 +870,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   };
   registerAdminCommands({ ctx, mgr, policy, pick: () => pickConnection(), reg, show: showTable });
   registerImportWizard(mgr, reg, () => explorer.refresh());
+  registerConnectionTransfer(mgr, reg, () => explorer.refresh());
   registerAiCommands({ ctx, mgr, cache: schemaCache, reg, pick: () => pickConnection(), bind });
   registerMcpProvider(ctx);
   registerNoSqlCommands({ mgr, policy, reg, refresh: () => explorer.refresh(), bind });
@@ -918,31 +919,6 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await ctx.workspaceState.update(`doc:${doc.uri.toString()}`, p.id);
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
     } catch (e) { void vscode.window.showErrorMessage(e instanceof BuilderError ? friendly(e.message) : (e as Error).message); }
-  });
-  reg("rizomadb.exportCatalog", async () => {
-    const mine = mgr.list().filter((p) => !mgr.isShared(p.id));
-    if (!mine.length) { void vscode.window.showInformationMessage(t("You have no saved connections yet")); return; }
-    const ask = (title: string) => vscode.window.showInputBox({ title, password: true, ignoreFocusOut: true, validateInput: (v) => (v.length >= MIN_PASSPHRASE ? undefined : t("Use at least {0} characters.", MIN_PASSPHRASE)) });
-    const pass = await ask(t("Passphrase to seal the connections (needed to open the file)")); if (!pass) return;
-    if ((await ask(t("Repeat the passphrase"))) !== pass) { void vscode.window.showErrorMessage(t("The passphrases do not match.")); return; }
-    const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file("rizomadb-connections.rzcat"), filters: { [t("Sealed connections")]: ["rzcat"] } }); if (!target) return;
-    await vscode.workspace.fs.writeFile(target, Buffer.from(seal(mine, pass), "utf8"));
-    void vscode.window.showInformationMessage(t("Exported {0} connections. Passwords are not included: they are asked for on first connect.", String(mine.length)));
-  });
-  reg("rizomadb.importCatalog", async () => {
-    const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { [t("Sealed connections")]: ["rzcat"] } }); if (!picked?.[0]) return;
-    const bytes = await vscode.workspace.fs.readFile(picked[0]);
-    if (bytes.byteLength > 5_000_000) { void vscode.window.showErrorMessage(t("This is not a sealed connections file.")); return; }
-    const pass = await vscode.window.showInputBox({ title: t("Passphrase of the sealed file"), password: true, ignoreFocusOut: true }); if (!pass) return;
-    try {
-      const list = unseal(Buffer.from(bytes).toString("utf8"), pass);
-      let added = 0, skipped = 0;
-      for (const p of list) { if (mgr.get(p.id)) { skipped++; continue; } await mgr.add({ id: p.id, name: p.name, driver: p.driver, environment: p.environment, readOnly: p.readOnly, tags: p.tags, secretKeys: p.secretKeys, values: p.options }); added++; }
-      void vscode.window.showInformationMessage(t("Imported {0} connections ({1} already existed).", String(added), String(skipped)));
-    } catch (e) {
-      const c = e instanceof SealedCatalogError ? e.code : "invalid";
-      void vscode.window.showErrorMessage(c === "wrong-passphrase" ? t("Wrong passphrase, or the file was altered.") : c === "not-sealed" ? t("This is not a sealed connections file.") : t("The file is damaged or has unsupported content."));
-    }
   });
   reg("rizomadb.readOnlyUser", async (n?: Node) => {
     if (n?.kind !== "connection") return;

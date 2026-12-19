@@ -439,6 +439,16 @@
           "group": "navigation@5"
         },
         {
+          "command": "rizomadb.exportCatalog",
+          "when": "view == rizomadb.connections",
+          "group": "transfer@1"
+        },
+        {
+          "command": "rizomadb.importCatalog",
+          "when": "view == rizomadb.connections",
+          "group": "transfer@2"
+        },
+        {
           "command": "rizomadb.openSettings",
           "when": "view == rizomadb.connections",
           "group": "navigation@4"
