@@ -13,6 +13,10 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 
 ## [Sin publicar]
 
+### Corregido
+- Conectar fallaba con “this.worker.channel?.unref is not a function” en editores cuyo host de extensiones corre en Bun en lugar de Node (por ejemplo Antigravity). Afectaba a todos los motores, porque cada conexión corre en un proceso aparte para el driver.
+- Conectar, Desconectar, Alternar solo lectura, Usuario de solo lectura y Eliminar conexión ya no fallan (“n.kind”) cuando se ejecutan sin una conexión seleccionada, por ejemplo desde la paleta de comandos; ahora no hacen nada.
+
 ## [1.4.0] — 2026-12-17
 
 ### Añadido
