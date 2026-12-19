@@ -43,11 +43,14 @@ export function withoutSecretValues(p: ConnectionProfile): ConnectionProfile {
 
 export type ConflictMode = "skip" | "replace" | "copy";
 
+/** `sourceId` is the id the entry had in the file, to find its passwords in a sealed export. */
+export type Planned = ConnectionProfile & { sourceId: string };
+
 export interface ImportPlan {
   /** Profiles to save as given (new ids, or copies with a fresh id and name). */
-  add: ConnectionProfile[];
-  /** Profiles that overwrite a saved connection: `id` is the saved one, so its stored secrets stay. */
-  replace: ConnectionProfile[];
+  add: Planned[];
+  /** Profiles that overwrite a saved connection: `id` is the saved one, so its stored secrets stay unless the file brings new ones. */
+  replace: Planned[];
   skipped: number;
   /** Entries whose plain-text secret values were dropped. */
   secretsDropped: number;
@@ -79,18 +82,18 @@ export function planImport(
     const dup = findDuplicate(p, existing);
     if (!dup) {
       const id = taken.has(p.id) ? opts.newId() : p.id;
-      plan.add.push({ ...p, id }); taken.add(id); names.add(p.name);
+      plan.add.push({ ...p, id, sourceId: p.id }); taken.add(id); names.add(p.name);
       continue;
     }
     if (mode === "skip" || (mode === "replace" && opts.isShared(dup.id))) { plan.skipped++; continue; }
     if (mode === "replace") {
       if (replaced.has(dup.id)) { plan.skipped++; continue; }
-      replaced.add(dup.id); plan.replace.push({ ...p, id: dup.id }); continue;
+      replaced.add(dup.id); plan.replace.push({ ...p, id: dup.id, sourceId: p.id }); continue;
     }
     let name = opts.copyName(p.name);
     for (let n = 2; names.has(name); n++) name = `${opts.copyName(p.name)} ${n}`;
     const id = opts.newId();
-    plan.add.push({ ...p, id, name }); taken.add(id); names.add(name);
+    plan.add.push({ ...p, id, name, sourceId: p.id }); taken.add(id); names.add(name);
   }
   return plan;
 }

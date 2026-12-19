@@ -9,7 +9,7 @@ const code = (f: () => unknown) => { try { f(); } catch (e) { return (e as Seale
 
 describe("sealed catalog", () => {
   it("round-trips profiles with the right passphrase", () => {
-    expect(unseal(seal(profiles, "correct horse"), "correct horse")).toEqual(profiles);
+    expect(unseal(seal(profiles, "correct horse"), "correct horse")).toEqual({ connections: profiles, secrets: {} });
   });
   it("is not readable without the passphrase and differs on every seal", () => {
     const a = seal(profiles, "correct horse"), b = seal(profiles, "correct horse");
@@ -31,5 +31,12 @@ describe("sealed catalog", () => {
   it("never writes a secret value: only what the profiles hold", () => {
     expect(seal(profiles, "correct horse")).not.toContain("hunter2");
     expect(JSON.stringify(profiles)).not.toContain("password\":\"");
+  });
+  it("carries passwords only when given, only inside the encrypted body and only for declared secret keys", () => {
+    const text = seal(profiles, "correct horse", { a: { password: "hunter2", host: "evil" }, b: { password: "x" }, ghost: { password: "y" } });
+    expect(text).not.toContain("hunter2");
+    expect(unseal(text, "correct horse")).toEqual({ connections: profiles, secrets: { a: { password: "hunter2" } } });
+    expect(code(() => unseal(text, "wrong passphrase"))).toBe("wrong-passphrase");
+    expect(JSON.parse(seal(profiles, "correct horse", {}))).not.toHaveProperty("secrets");
   });
 });

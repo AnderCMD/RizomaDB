@@ -1147,5 +1147,17 @@
  "Imported {0}, replaced {1}, skipped {2}.": "Importadas: {0}; reemplazadas: {1}; omitidas: {2}.",
  "{0} had passwords in plain text: those values were not imported.": "{0} tenían contraseñas en texto plano: esos valores no se importaron.",
  "New connections ask for their password on first connect.": "Las conexiones nuevas piden su contraseña al conectar por primera vez.",
- "A RizomaDB export (.rzcat or .json)": "Una exportación de RizomaDB (.rzcat o .json)"
+ "A RizomaDB export (.rzcat or .json)": "Una exportación de RizomaDB (.rzcat o .json)",
+ "Leave the passwords out (recommended)": "Dejar fuera las contraseñas (recomendado)",
+ "Each person enters them on first connect.": "Cada persona las escribe al conectar por primera vez.",
+ "Include the saved passwords": "Incluir las contraseñas guardadas",
+ "Anyone with this file and its passphrase can use them. Send the passphrase through another channel.": "Cualquiera que tenga este archivo y su frase de paso puede usarlas. Envía la frase de paso por otro medio.",
+ "Passwords in the encrypted file": "Contraseñas en el archivo cifrado",
+ "Exported {0} connections with their passwords. Keep the file and its passphrase apart.": "Se exportaron {0} conexiones con sus contraseñas. Guarda el archivo y su frase de paso por separado.",
+ "Store the passwords in secure storage": "Guardar las contraseñas en el almacenamiento seguro",
+ "Leave the passwords out": "Dejar fuera las contraseñas",
+ "Each connection asks for its password on first connect.": "Cada conexión pide su contraseña al conectar por primera vez.",
+ "The file includes passwords": "El archivo incluye contraseñas",
+ "Your tags and read-only choice stay; the file's passwords replace yours.": "Se conservan tus etiquetas y tu elección de solo lectura; las contraseñas del archivo reemplazan las tuyas.",
+ "The passwords from the file were saved in secure storage.": "Las contraseñas del archivo se guardaron en el almacenamiento seguro."
 }
