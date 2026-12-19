@@ -13,6 +13,11 @@ All notable changes are listed here, newest first. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Security
+- The MongoDB driver is updated to 7.9.1. It fixes SRV records that could send database traffic outside the expected domain, replies from another operation exposed after a timeout, and OIDC bearer tokens leaked through `ENVIRONMENT` (GHSA-qmhq-mh7j-xr7c, GHSA-77w5-j825-v4qm, GHSA-c5cf-gf4q-92vj).
+- The SQL Server driver (tedious) is updated to 20.4.4, which fixes an infinite loop a server could trigger with a crafted packet size (GHSA-2mw9-3rwf-qwcg), and its Azure sign-in library (`@azure/msal-node`) to 7.x (GHSA-xcx6-jx8p-x3h5).
+- Development and documentation tooling (ESLint, Vite, svgo, cross-spawn, semver, minimatch, css-what) is updated to patched versions; `pnpm audit` reports no known vulnerabilities.
+
 ## [1.5.0] — 2026-12-18
 
 ### Added

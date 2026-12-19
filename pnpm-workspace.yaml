@@ -27,3 +27,13 @@ minimumReleaseAgeExclude:
   - '@duckdb/node-bindings-win32-arm64@1.5.6-r.2'
   - '@duckdb/node-bindings-win32-x64@1.5.6-r.2'
   - '@duckdb/node-bindings@1.5.6-r.2'
+# Security overrides for transitive dependencies (GitHub advisories). Remove each
+# one once its parent package depends on a patched version.
+overrides:
+  '@azure/msal-node@<7.1.0': ^7.1.0
+  cross-spawn@<7.1.1: ^7.1.2
+  css-what@<8.1.0: ^8.1.0
+  minimatch@>=7 <11.0.8: ^11.0.8
+  semver@>=7 <7.8.6: ^7.8.6
+  vite@<6.4.6: ^6.4.6
+  vite@>=8 <8.3.7: ^8.3.8

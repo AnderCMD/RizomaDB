@@ -19,6 +19,6 @@
     "@rizomadb/test-engines": "workspace:*",
     "fast-check": "4.10.2",
     "@rizomadb/driver-postgres": "workspace:*",
-    "mongodb": "7.7.0"
+    "mongodb": "7.9.1"
   }
 }
