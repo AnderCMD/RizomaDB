@@ -14,7 +14,7 @@ code --install-extension AnderCMD.rizomadb-client
 Para instalar una compilación concreta, descarga el archivo `.vsix` del último [release de GitHub](https://github.com/AnderCMD/RizomaDB/releases) e instálalo:
 
 ```bash
-code --install-extension rizomadb-client-1.4.0.vsix
+code --install-extension rizomadb-client-1.5.0.vsix
 ```
 
 Para construirlo tú:

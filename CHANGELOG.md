@@ -13,6 +13,8 @@ All notable changes are listed here, newest first. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-18
+
 ### Added
 - **Export Connections…** in the encrypted format can now include the saved passwords, if you choose to (off by default, with a warning). They travel only inside the encrypted body; on import you choose whether to store them in secure storage. Plain JSON exports never include passwords.
 - **Export Connections…** lets you choose which connections to export and adds a **plain JSON** format (the team catalog format) beside the passphrase-encrypted `.rzcat`. **Import Exported Connections…** reads both and, when connections already exist, lets you skip them, replace yours (keeping your passwords) or import copies. Both are now in the `…` menu of the Connections view, and the import is also offered in **Import Connections From Other Tools…**. Plain-text secret values in an imported file are dropped.
