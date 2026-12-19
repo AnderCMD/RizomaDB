@@ -19,14 +19,14 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | @azure/core-rest-pipeline | 1.25.0 | MIT |
 | @azure/core-tracing | 1.4.0 | MIT |
 | @azure/core-util | 1.14.0 | MIT |
-| @azure/identity | 4.14.0 | MIT |
+| @azure/identity | 4.14.1 | MIT |
 | @azure/keyvault-common | 2.1.0 | MIT |
 | @azure/keyvault-keys | 4.10.2 | MIT |
 | @azure/logger | 1.4.0 | MIT |
 | @azure/msal-browser | 5.25.1 | MIT |
-| @azure/msal-common | 16.14.1 | MIT |
 | @azure/msal-common | 16.14.2 | MIT |
-| @azure/msal-node | 6.0.1 | MIT |
+| @azure/msal-common | 16.18.0 | MIT |
+| @azure/msal-node | 7.2.4 | MIT |
 | @clickhouse/client | 1.24.1 | Apache-2.0 |
 | @duckdb/node-api | 1.5.6-r.2 | MIT |
 | @duckdb/node-bindings | 1.5.6-r.2 | MIT |
@@ -34,10 +34,7 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | @jridgewell/resolve-uri | 3.1.2 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @jridgewell/trace-mapping | 0.3.31 | MIT |
-| @js-joda/core | 6.3.0 | BSD-3-Clause |
 | @mongodb-js/saslprep | 1.6.1 | MIT |
-| @oxc-project/types | 0.154.0 | MIT |
-| @rolldown/pluginutils | 1.0.1 | MIT |
 | @types/chai | 5.2.3 | MIT |
 | @types/deep-eql | 4.0.2 | MIT |
 | @types/estree | 1.0.9 | MIT |
@@ -75,6 +72,7 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | discontinuous-range | 1.0.0 | MIT |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 |
 | es-module-lexer | 2.3.2 | MIT |
+| esbuild | 0.25.12 | MIT |
 | estree-walker | 3.0.3 | MIT |
 | event-target-shim | 5.0.1 | MIT |
 | events | 3.3.0 | MIT |
@@ -96,7 +94,6 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | jsonwebtoken | 9.0.3 | MIT |
 | jwa | 2.0.1 | MIT |
 | jws | 4.0.1 | MIT |
-| lightningcss | 1.33.0 | MPL-2.0 |
 | lodash.includes | 4.3.0 | MIT |
 | lodash.isboolean | 3.0.3 | MIT |
 | lodash.isinteger | 4.0.4 | MIT |
@@ -109,7 +106,7 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | lru.min | 1.1.5 | MIT |
 | magic-string | 1.4.3 | MIT |
 | memory-pager | 1.5.0 | MIT |
-| mongodb | 7.7.0 | Apache-2.0 |
+| mongodb | 7.9.1 | Apache-2.0 |
 | mongodb-connection-string-url | 7.0.2 | Apache-2.0 |
 | moo | 0.5.3 | BSD-3-Clause |
 | ms | 2.1.3 | MIT |
@@ -144,11 +141,11 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | readable-stream | 4.8.0 | MIT |
 | redis-errors | 1.2.0 | MIT |
 | ret | 0.1.15 | MIT |
-| rolldown | 1.2.14 | MIT |
+| rollup | 4.64.10 | MIT |
 | run-applescript | 7.1.0 | MIT |
 | safe-buffer | 5.2.1 | MIT |
 | safer-buffer | 2.1.2 | MIT |
-| semver | 7.8.5 | ISC |
+| semver | 7.8.6 | ISC |
 | source-map-js | 1.2.2 | BSD-3-Clause |
 | sparse-bitfield | 3.0.3 | MIT |
 | split2 | 4.2.0 | ISC |
@@ -158,7 +155,7 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | standard-as-callback | 2.1.0 | MIT |
 | std-env | 4.3.0 | MIT |
 | string_decoder | 1.3.0 | MIT |
-| tedious | 20.3.8 | MIT |
+| tedious | 20.4.4 | MIT |
 | tinybench | 6.2.2 | MIT |
 | tinyexec | 1.3.1 | MIT |
 | tinyglobby | 0.2.17 | MIT |
@@ -166,7 +163,7 @@ Generado por `pnpm audit:licenses`; verificado en CI. RizomaDB en sí es Apache-
 | tslib | 2.8.1 | 0BSD |
 | tweetnacl | 0.14.5 | Unlicense |
 | undici-types | 8.9.0 | MIT |
-| vite | 8.3.4 | MIT |
+| vite | 6.4.6 | MIT |
 | vitest | 5.0.5 | MIT |
 | webidl-conversions | 7.0.0 | BSD-2-Clause |
 | whatwg-url | 14.2.0 | MIT |

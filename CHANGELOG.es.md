@@ -23,6 +23,11 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 - Conectar fallaba con “this.worker.channel?.unref is not a function” en editores cuyo host de extensiones corre en Bun en lugar de Node (por ejemplo Antigravity). Afectaba a todos los motores, porque cada conexión corre en un proceso aparte para el driver.
 - Conectar, Desconectar, Alternar solo lectura, Usuario de solo lectura y Eliminar conexión ya no fallan (“n.kind”) cuando se ejecutan sin una conexión seleccionada, por ejemplo desde la paleta de comandos; ahora no hacen nada.
 
+### Seguridad
+- El controlador de MongoDB se actualiza a 7.9.1. Corrige registros SRV que podían enviar el tráfico de la base de datos fuera del dominio esperado, respuestas de otra operación expuestas tras un tiempo de espera y tokens OIDC filtrados mediante `ENVIRONMENT` (GHSA-qmhq-mh7j-xr7c, GHSA-77w5-j825-v4qm, GHSA-c5cf-gf4q-92vj).
+- El controlador de SQL Server (tedious) se actualiza a 20.4.4, que corrige un bucle infinito que un servidor podía provocar con un tamaño de paquete manipulado (GHSA-2mw9-3rwf-qwcg), y su biblioteca de inicio de sesión de Azure (`@azure/msal-node`) a 7.x (GHSA-xcx6-jx8p-x3h5).
+- Las herramientas de desarrollo y documentación (ESLint, Vite, svgo, cross-spawn, semver, minimatch, css-what) se actualizan a versiones corregidas; `pnpm audit` no reporta vulnerabilidades conocidas.
+
 ## [1.4.0] — 2026-12-17
 
 ### Añadido

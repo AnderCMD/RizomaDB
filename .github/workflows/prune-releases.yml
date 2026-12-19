@@ -1,0 +1,28 @@
+name: Prune old releases
+# After a tagged release succeeds, keeps that version and the 2 before it on GitHub (releases, their VSIX files and tags) and deletes older ones.
+# The VS Code Marketplace keeps every version; nothing there is touched. A manual run is a dry run unless you untick it.
+on:
+  workflow_run: { workflows: [Release], types: [completed] }
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "Only list what would be deleted", type: boolean, default: true }
+permissions: { contents: write }
+concurrency: { group: prune-releases, cancel-in-progress: false }
+jobs:
+  prune:
+    # Only after a Release run started by a v* tag push that succeeded (build and Marketplace), or by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Delete releases older than the newest 3
+        env:
+          GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          GH_REPO: "${{ github.repository }}"
+          KEEP: "3"
+          DRY_RUN: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}"
+        run: bash scripts/prune-releases.sh
