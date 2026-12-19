@@ -24,7 +24,6 @@ import { tableProperties } from "./lib/tableProperties.js";
 import { openHistoryScreen } from "./ui/historyPanel.js";
 import { Favorites } from "./lib/favorites.js";
 import { buildSelect, kindOfNative, OPERATORS, BuilderError, type Condition } from "./lib/queryBuilder.js";
-import { seal, unseal, SealedCatalogError, MIN_PASSPHRASE } from "./lib/encryptedCatalog.js";
 import { readOnlyUserScript, supportsReadOnlyUser, ReadOnlyUserError } from "./lib/readOnlyUser.js";
 import { customEnvironmentPolicy } from "./lib/environments.js";
 import { databaseOf } from "./lib/connectionInfo.js";
@@ -50,6 +49,7 @@ import { registerAdminCommands } from "./ui/adminCommands.js";
 import { registerAiCommands } from "./ui/aiCommands.js";
 import { registerMcpProvider } from "./ui/mcpProvider.js";
 import { registerImportWizard } from "./ui/importWizard.js";
+import { registerConnectionTransfer } from "./ui/connectionTransfer.js";
 import { SchemaCache, DIALECT_OF } from "./lib/schemaCache.js";
 import { bindParameters, explain, findParameters, stripComments } from "@rizomadb/sql";
 import { createWriteStream } from "node:fs";
@@ -870,6 +870,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   };
   registerAdminCommands({ ctx, mgr, policy, pick: () => pickConnection(), reg, show: showTable });
   registerImportWizard(mgr, reg, () => explorer.refresh());
+  registerConnectionTransfer(mgr, reg, () => explorer.refresh());
   registerAiCommands({ ctx, mgr, cache: schemaCache, reg, pick: () => pickConnection(), bind });
   registerMcpProvider(ctx);
   registerNoSqlCommands({ mgr, policy, reg, refresh: () => explorer.refresh(), bind });
@@ -877,8 +878,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
   reg("rizomadb.reviewPendingChanges", () => reviewChanges());
   reg("rizomadb.applyChanges", () => applyPending());
   reg("rizomadb.discardChanges", () => { session?.s.pending.clear(); pushPending(); });
-  reg("rizomadb.toggleReadOnly", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.toggleReadOnly", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     const p = n.profile;
     if (mgr.isShared(p.id)) { void vscode.window.showInformationMessage(t("This connection comes from a shared catalog and cannot be changed here.")); return; }
     if (!mgr.isReadOnly(p)) { await mgr.setEditable(p.id, false); return; }
@@ -919,33 +920,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
     } catch (e) { void vscode.window.showErrorMessage(e instanceof BuilderError ? friendly(e.message) : (e as Error).message); }
   });
-  reg("rizomadb.exportCatalog", async () => {
-    const mine = mgr.list().filter((p) => !mgr.isShared(p.id));
-    if (!mine.length) { void vscode.window.showInformationMessage(t("You have no saved connections yet")); return; }
-    const ask = (title: string) => vscode.window.showInputBox({ title, password: true, ignoreFocusOut: true, validateInput: (v) => (v.length >= MIN_PASSPHRASE ? undefined : t("Use at least {0} characters.", MIN_PASSPHRASE)) });
-    const pass = await ask(t("Passphrase to seal the connections (needed to open the file)")); if (!pass) return;
-    if ((await ask(t("Repeat the passphrase"))) !== pass) { void vscode.window.showErrorMessage(t("The passphrases do not match.")); return; }
-    const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file("rizomadb-connections.rzcat"), filters: { [t("Sealed connections")]: ["rzcat"] } }); if (!target) return;
-    await vscode.workspace.fs.writeFile(target, Buffer.from(seal(mine, pass), "utf8"));
-    void vscode.window.showInformationMessage(t("Exported {0} connections. Passwords are not included: they are asked for on first connect.", String(mine.length)));
-  });
-  reg("rizomadb.importCatalog", async () => {
-    const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { [t("Sealed connections")]: ["rzcat"] } }); if (!picked?.[0]) return;
-    const bytes = await vscode.workspace.fs.readFile(picked[0]);
-    if (bytes.byteLength > 5_000_000) { void vscode.window.showErrorMessage(t("This is not a sealed connections file.")); return; }
-    const pass = await vscode.window.showInputBox({ title: t("Passphrase of the sealed file"), password: true, ignoreFocusOut: true }); if (!pass) return;
-    try {
-      const list = unseal(Buffer.from(bytes).toString("utf8"), pass);
-      let added = 0, skipped = 0;
-      for (const p of list) { if (mgr.get(p.id)) { skipped++; continue; } await mgr.add({ id: p.id, name: p.name, driver: p.driver, environment: p.environment, readOnly: p.readOnly, tags: p.tags, secretKeys: p.secretKeys, values: p.options }); added++; }
-      void vscode.window.showInformationMessage(t("Imported {0} connections ({1} already existed).", String(added), String(skipped)));
-    } catch (e) {
-      const c = e instanceof SealedCatalogError ? e.code : "invalid";
-      void vscode.window.showErrorMessage(c === "wrong-passphrase" ? t("Wrong passphrase, or the file was altered.") : c === "not-sealed" ? t("This is not a sealed connections file.") : t("The file is damaged or has unsupported content."));
-    }
-  });
-  reg("rizomadb.readOnlyUser", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.readOnlyUser", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     const key = engineOf(n.profile)?.key ?? n.profile.driver;
     if (!supportsReadOnlyUser(key)) { void vscode.window.showInformationMessage(t("A read-only user script is not available for {0} yet.", engineOf(n.profile)?.name ?? n.profile.driver)); return; }
     const user = await vscode.window.showInputBox({ title: t("Name of the read-only account"), value: "rizoma_readonly", validateInput: (v) => (/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(v) ? undefined : t("Use letters, digits and underscores, starting with a letter or underscore.")) });
@@ -959,9 +935,9 @@ export async function activate(ctx: vscode.ExtensionContext) {
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside });
     } catch (e) { void vscode.window.showErrorMessage(e instanceof ReadOnlyUserError ? t("That name cannot be used in the script.") : (e as Error).message); }
   });
-  reg("rizomadb.disconnect", async (n: Node) => { if (n.kind === "connection") { await mgr.disconnect(n.profile.id); schemaCache.invalidate(n.profile.id); explorer.collapse(n.profile.id); } });
-  reg("rizomadb.connect", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.disconnect", async (n?: Node) => { if (n?.kind === "connection") { await mgr.disconnect(n.profile.id); schemaCache.invalidate(n.profile.id); explorer.collapse(n.profile.id); } });
+  reg("rizomadb.connect", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     try { await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Connecting to {0}…", n.profile.name) }, () => mgr.connect(n.profile.id)); }
     catch (e) { void vscode.window.showErrorMessage(t("Could not connect to {0}: {1}", n.profile.name, friendly((e as Error).message))); }
   });
@@ -971,8 +947,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
     schemaCache.invalidate(); explorer.collapse();
     void vscode.window.showInformationMessage(open.length ? t("Disconnected {0} connections.", open.length) : t("No connection was open."));
   });
-  reg("rizomadb.deleteConnection", async (n: Node) => {
-    if (n.kind !== "connection") return;
+  reg("rizomadb.deleteConnection", async (n?: Node) => {
+    if (n?.kind !== "connection") return;
     if (mgr.isShared(n.profile.id)) { void vscode.window.showInformationMessage(t("'{0}' comes from the {1} catalog: edit the catalog file to remove it.", n.profile.name, mgr.sourceOf(n.profile.id) ?? "shared")); return; }
     const ok = await vscode.window.showWarningMessage(t("Delete connection '{0}'? Stored secrets are removed too.", n.profile.name), { modal: true }, t("Delete"));
     if (ok) await mgr.remove(n.profile.id);

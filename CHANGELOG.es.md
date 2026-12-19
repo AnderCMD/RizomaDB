@@ -13,6 +13,16 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 
 ## [Sin publicar]
 
+## [1.5.0] — 2026-12-18
+
+### Añadido
+- **Exportar conexiones…** en formato cifrado ahora puede incluir las contraseñas guardadas, si tú lo eliges (desactivado por defecto, con advertencia). Viajan solo dentro del cuerpo cifrado; al importar eliges si guardarlas en el almacenamiento seguro. Las exportaciones en JSON sin cifrar nunca incluyen contraseñas.
+- **Exportar conexiones…** permite elegir qué conexiones exportar y agrega un formato **JSON sin cifrar** (el formato del catálogo de equipo) junto al `.rzcat` cifrado con frase de paso. **Importar conexiones exportadas…** lee ambos y, cuando hay conexiones que ya existen, permite omitirlas, reemplazar las tuyas (conservando tus contraseñas) o importarlas como copias. Los dos comandos están ahora en el menú `…` de la vista Conexiones, y la importación también aparece en **Importar conexiones de otras herramientas…**. Los valores secretos en texto plano de un archivo importado se descartan.
+
+### Corregido
+- Conectar fallaba con “this.worker.channel?.unref is not a function” en editores cuyo host de extensiones corre en Bun en lugar de Node (por ejemplo Antigravity). Afectaba a todos los motores, porque cada conexión corre en un proceso aparte para el driver.
+- Conectar, Desconectar, Alternar solo lectura, Usuario de solo lectura y Eliminar conexión ya no fallan (“n.kind”) cuando se ejecutan sin una conexión seleccionada, por ejemplo desde la paleta de comandos; ahora no hacen nada.
+
 ## [1.4.0] — 2026-12-17
 
 ### Añadido

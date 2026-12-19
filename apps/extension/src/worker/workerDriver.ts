@@ -40,8 +40,11 @@ class WorkerConnection implements Connection {
     };
     this.worker.on("error", dead);
     this.worker.on("exit", () => dead(undefined));
-    this.worker.unref();
-    this.worker.channel?.unref();
+    // Do not keep the extension host alive for an idle worker. Bun (the extension host of some VS Code forks, such as
+    // Antigravity) gives the child process an IPC channel with no ref()/unref(), so only call what exists.
+    this.worker.unref?.();
+    const channel = this.worker.channel as { unref?: () => void } | null | undefined;
+    if (typeof channel?.unref === "function") channel.unref();
   }
 
   private ready: Promise<void> = Promise.resolve();

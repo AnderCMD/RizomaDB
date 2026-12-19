@@ -2,7 +2,7 @@
   "name": "rizomadb-client",
   "displayName": "RizomaDB Client for Databases",
   "description": "%description%",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "repository": { "type": "git", "url": "https://github.com/AnderCMD/RizomaDB.git" },
   "bugs": { "url": "https://github.com/AnderCMD/RizomaDB/issues" },
   "homepage": "https://andercmd.github.io/RizomaDB/",
@@ -437,6 +437,16 @@
           "command": "rizomadb.openGuide",
           "when": "view == rizomadb.connections",
           "group": "navigation@5"
+        },
+        {
+          "command": "rizomadb.exportCatalog",
+          "when": "view == rizomadb.connections",
+          "group": "transfer@1"
+        },
+        {
+          "command": "rizomadb.importCatalog",
+          "when": "view == rizomadb.connections",
+          "group": "transfer@2"
         },
         {
           "command": "rizomadb.openSettings",

@@ -87,8 +87,14 @@ Un editor vinculado a una conexión de Producción lleva una **franja roja** en 
 ## Importar desde otras herramientas
 **RizomaDB: Importar conexiones de otras herramientas…** lee cadenas de conexión, `~/.pgpass`, `~/.my.cnf` y archivos de DBeaver y SQLTools. Mira [Migración](migracion.md).
 
-## Llevar conexiones en un archivo sellado
-**Exportar conexiones (cifradas)…** escribe tus conexiones guardadas en un archivo `.rzcat` sellado con una frase de paso que eliges (AES-256-GCM, clave derivada con scrypt); **Importar conexiones (cifradas)…** lo lee. El archivo solo contiene perfiles: las contraseñas siguen en el almacenamiento secreto de cada persona y se piden en la primera conexión. Una frase de paso incorrecta o un archivo alterado se rechazan por completo, y las conexiones cuyo id ya existe se omiten. Puedes enviar el archivo por cualquier canal; guarda la frase de paso aparte.
+## Exportar e importar conexiones
+**Exportar conexiones…** (en el menú `…` de la vista Conexiones, o en la paleta de comandos) pregunta qué conexiones guardadas incluir y las escribe en uno de dos formatos:
+- **Cifrado con frase de paso (`.rzcat`)**: sellado con una frase de paso que eliges (AES-256-GCM, clave derivada con scrypt). Úsalo para enviar conexiones a alguien o a otra máquina por cualquier canal; guarda la frase de paso aparte. Una frase de paso incorrecta o un archivo alterado se rechazan por completo.
+- **JSON sin cifrar (`.json`)**: legible y con el mismo formato que un catálogo de equipo, así que puede guardarse en el repositorio como `.rizomadb/connections.json`. Los servidores y usuarios quedan a la vista.
+
+**Importar conexiones exportadas…** (mismo menú, o **Importar conexiones de otras herramientas… → Una exportación de RizomaDB**) lee cualquiera de los dos formatos. Cuando algunas conexiones ya existen aquí (mismo id, o mismo nombre, motor y servidor), eliges una vez: omitirlas y conservar las tuyas, reemplazar las tuyas con la versión del archivo (se conservan tus contraseñas guardadas, tus etiquetas y tu elección de solo lectura) o importarlas como copias.
+
+Por defecto las contraseñas no se escriben en ninguno de los dos archivos: siguen en el almacenamiento secreto de cada persona y las conexiones nuevas las piden al conectar por primera vez. En el formato cifrado puedes elegir **Incluir las contraseñas guardadas**: van solo dentro del cuerpo cifrado, y quien tenga el archivo y su frase de paso puede usarlas, así que envía la frase de paso por otro medio. Al importar, un archivo con contraseñas pregunta si guardarlas en el almacenamiento seguro o dejarlas fuera. El formato JSON sin cifrar nunca incluye contraseñas. Si un archivo trae una contraseña o una cadena de conexión con credenciales en texto plano, ese valor se descarta al importar en lugar de guardarse. Importar nunca vuelve editable una conexión de producción.
 
 ## Compartir conexiones con un equipo
 Un archivo de catálogo (`.rizomadb/connections.json` en el proyecto, o el archivo indicado en `rizomadb.catalog.teamFile`) lista conexiones sin secretos; cada persona agrega su propia contraseña la primera vez. Las entradas compartidas son de solo lectura en la interfaz.

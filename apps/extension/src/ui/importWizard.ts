@@ -27,10 +27,12 @@ const jdbcText = (m: { template: string; args?: string[] | undefined }) => t(m.t
 export function registerImportWizard(mgr: ConnectionManager, reg: (id: string, fn: (...a: never[]) => unknown) => void, refresh: () => void) {
   reg("rizomadb.importConnections", async () => {
     const src = await vscode.window.showQuickPick([
+      { label: t("A RizomaDB export (.rzcat or .json)"), k: "rizomadb" },
       { label: t("A connection string (URI)"), k: "uri" }, { label: t("PostgreSQL ~/.pgpass"), k: "pgpass" }, { label: t("MySQL ~/.my.cnf"), k: "mycnf" },
       { label: t("DBeaver data-sources.json"), k: "dbeaver", description: t("usually in <workspace>/.dbeaver/") }, { label: t("SQLTools (VS Code settings.json)"), k: "sqltools" },
     ], { title: t("Import connections from…") });
     if (!src) return;
+    if (src.k === "rizomadb") { await vscode.commands.executeCommand("rizomadb.importCatalog"); return; }
     let found: ImportedConnection[] = [];
     try {
       const pickFile = async (def?: string) => { const f = await vscode.window.showOpenDialog({ canSelectMany: false, ...(def ? { defaultUri: vscode.Uri.file(def) } : {}) }); return f?.[0]?.fsPath; };

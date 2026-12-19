@@ -7,6 +7,7 @@ Activos: credenciales de bases de datos, datos consultados, historial y registro
 | Amenaza | Categoría | Control |
 |---|---|---|
 | Un secreto acaba en ajustes, registros o historial | Divulgación de información | Solo SecretStorage; un redactor central; pruebas |
+| Las contraseñas incluidas en una exportación cifrada de conexiones se filtran con el archivo | Divulgación de información | Desactivado por defecto y opcional con advertencia; solo dentro del cuerpo AES-256-GCM (clave scrypt de una frase de paso de 8 o más caracteres); solo claves que el perfil declara secretas; nunca en JSON sin cifrar; se vuelven a guardar solo en SecretStorage y solo si quien importa lo acepta |
 | Un webview inyecta mensajes | Manipulación / elevación de privilegios | CSP estricta, validación con zod en ambos extremos, localResourceRoots mínimos |
 | SQL generado con inyección | Manipulación | Escapado de identificadores y literales, parámetros, fuzzing |
 | Un espacio de trabajo no confiable carga conexiones o políticas | Elevación de privilegios | Workspace Trust: modo restringido |

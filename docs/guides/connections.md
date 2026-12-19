@@ -87,8 +87,14 @@ Marking a connection read-only is enforced by RizomaDB (and by the server where 
 ## Import from other tools
 **RizomaDB: Import Connections From Other Tools…** reads connection strings, `~/.pgpass`, `~/.my.cnf`, DBeaver and SQLTools files. See [Migrating](migration.md).
 
-## Move connections in a sealed file
-**Export Connections (Encrypted)…** writes your saved connections to a `.rzcat` file sealed with a passphrase you choose (AES-256-GCM, key derived with scrypt); **Import Connections (Encrypted)…** reads one. The file holds profiles only: passwords stay in each person's secret storage and are asked for on first connect. A wrong passphrase or an altered file is rejected whole, and connections whose id already exists are skipped. You can send the file through any channel; keep the passphrase apart.
+## Export and import connections
+**Export Connections…** (in the `…` menu of the Connections view, or the command palette) asks which saved connections to include and writes them in one of two formats:
+- **Encrypted with a passphrase (`.rzcat`)**: sealed with a passphrase you choose (AES-256-GCM, key derived with scrypt). Use it to send connections to someone or another machine through any channel; keep the passphrase apart. A wrong passphrase or an altered file is rejected whole.
+- **Plain JSON (`.json`)**: readable, and in the same format as a team catalog, so it can be committed as `.rizomadb/connections.json`. Hosts and user names are visible.
+
+**Import Exported Connections…** (same menu, or **Import Connections From Other Tools… → A RizomaDB export**) reads either format. When some connections already exist here (same id, or same name, engine and host), you choose once: skip them and keep yours, replace yours with the file's version (your saved passwords, tags and read-only choice stay), or import them as copies.
+
+By default passwords are not written to either file: they stay in each person's secret storage and new connections ask for them on first connect. In the encrypted format you can choose **Include the saved passwords**: they go only inside the encrypted body, and whoever has the file and its passphrase can use them, so send the passphrase through another channel. On import, a file with passwords asks whether to store them in secure storage or leave them out. The plain JSON format never includes passwords. If a file carries a password or a connection string with credentials in plain text, that value is dropped on import instead of being saved. Importing never makes a connection editable in production.
 
 ## Share connections with a team
 A catalog file (`.rizomadb/connections.json` in the project, or the file named in `rizomadb.catalog.teamFile`) lists connections without secrets; each person adds their own password the first time. Shared entries are read-only in the interface.

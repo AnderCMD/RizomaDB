@@ -11,7 +11,7 @@ hero:
     - { theme: alt, text: Engines, link: /en/reference/engine-matrix }
     - { theme: alt, text: GitHub, link: "https://github.com/AnderCMD/RizomaDB" }
 features:
-  - { icon: "🔌", title: "Connect from a screen of logos", details: "Pick your engine; host, port and user are already filled in. Environments with protection, SSH tunnels, proxies, secrets only in VS Code's secret storage.", link: /en/guides/connections }
+  - { icon: "🔌", title: "Connect from a screen of logos", details: "Pick your engine; host, port and user are already filled in. Environments with protection, SSH tunnels, proxies, secrets only in VS Code's secret storage. Export and import connections, encrypted or as plain JSON.", link: /en/guides/connections }
   - { icon: "▶️", title: "A Run button above every statement", details: "Run, Explain, Run all, parameters, a searchable history and notebooks, in each engine's own language.", link: /en/guides/query-editor }
   - { icon: "🗂️", title: "A results grid made for exploring", details: "Sort, filter in the rows or in the database with operators (>10, 10..20, null), count rows, resize, hide, record panel, copy as CSV/JSON/Markdown, and Load more on every engine.", link: /en/guides/results-grid }
   - { icon: "✏️", title: "Edit in place, safely", details: "Double-click a cell, also in tables without a primary key (Oracle by ROWID). Changes wait as pending; review the SQL and apply them in one transaction, with conflict detection.", link: /en/guides/editing-data }
