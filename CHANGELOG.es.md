@@ -13,6 +13,9 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 
 ## [Sin publicar]
 
+### Añadido
+- **Exportar conexiones…** permite elegir qué conexiones exportar y agrega un formato **JSON sin cifrar** (el formato del catálogo de equipo) junto al `.rzcat` cifrado con frase de paso. **Importar conexiones exportadas…** lee ambos y, cuando hay conexiones que ya existen, permite omitirlas, reemplazar las tuyas (conservando tus contraseñas) o importarlas como copias. Los dos comandos están ahora en el menú `…` de la vista Conexiones, y la importación también aparece en **Importar conexiones de otras herramientas…**. Las contraseñas siguen sin exportarse nunca, y los valores secretos en texto plano de un archivo importado se descartan.
+
 ## [1.4.0] — 2026-12-17
 
 ### Añadido

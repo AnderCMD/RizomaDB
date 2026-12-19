@@ -17,8 +17,8 @@ Todos los comandos, como aparecen en la paleta de comandos (⇧⌘P / Ctrl+Shift
 | `rizomadb.openHistory` | Abrir historial de consultas | — |
 | `rizomadb.toggleReadOnly` | Alternar solo lectura | — |
 | `rizomadb.buildQuery` | Construir una consulta… | — |
-| `rizomadb.exportCatalog` | Exportar conexiones (cifradas)… | — |
-| `rizomadb.importCatalog` | Importar conexiones (cifradas)… | — |
+| `rizomadb.exportCatalog` | Exportar conexiones… | — |
+| `rizomadb.importCatalog` | Importar conexiones exportadas… | — |
 | `rizomadb.readOnlyUser` | Generar script de usuario de solo lectura… | — |
 | `rizomadb.disconnect` | Desconectar | — |
 | `rizomadb.connect` | Conectar | — |
