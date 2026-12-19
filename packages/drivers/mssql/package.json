@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@rizomadb/driver-api": "workspace:*",
-    "tedious": "20.3.8"
+    "tedious": "20.4.4"
   },
   "exports": {
     ".": "./dist/index.js",

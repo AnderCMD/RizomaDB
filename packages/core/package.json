@@ -22,10 +22,10 @@
     "@rizomadb/driver-oracle": "workspace:*",
     "pg": "8.23.1",
     "mysql2": "3.24.6",
-    "tedious": "20.3.8",
+    "tedious": "20.4.4",
     "oracledb": "26.0.0",
     "@rizomadb/driver-mongodb": "workspace:*",
-    "mongodb": "7.7.0",
+    "mongodb": "7.9.1",
     "fast-check": "4.10.2"
   }
 }

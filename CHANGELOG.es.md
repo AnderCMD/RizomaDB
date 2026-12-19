@@ -13,6 +13,11 @@ Aquí se listan los cambios notables, del más nuevo al más antiguo. El formato
 
 ## [Sin publicar]
 
+### Seguridad
+- El controlador de MongoDB se actualiza a 7.9.1. Corrige registros SRV que podían enviar el tráfico de la base de datos fuera del dominio esperado, respuestas de otra operación expuestas tras un tiempo de espera y tokens OIDC filtrados mediante `ENVIRONMENT` (GHSA-qmhq-mh7j-xr7c, GHSA-77w5-j825-v4qm, GHSA-c5cf-gf4q-92vj).
+- El controlador de SQL Server (tedious) se actualiza a 20.4.4, que corrige un bucle infinito que un servidor podía provocar con un tamaño de paquete manipulado (GHSA-2mw9-3rwf-qwcg), y su biblioteca de inicio de sesión de Azure (`@azure/msal-node`) a 7.x (GHSA-xcx6-jx8p-x3h5).
+- Las herramientas de desarrollo y documentación (ESLint, Vite, svgo, cross-spawn, semver, minimatch, css-what) se actualizan a versiones corregidas; `pnpm audit` no reporta vulnerabilidades conocidas.
+
 ## [1.5.0] — 2026-12-18
 
 ### Añadido
