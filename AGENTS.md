@@ -33,7 +33,7 @@ Engine suites skip when their engine is down locally and **fail in CI** (`RZ_REQ
 
 ## Rules that are not negotiable
 1. **No telemetry, no network calls of the extension's own.** A test asserts zero sockets on activation.
-2. **Secrets only in VS Code SecretStorage.** Never in settings, state, logs, history or the audit log.
+2. **Secrets only in VS Code SecretStorage.** Never in settings, state, logs, history or the audit log. The one exception is an encrypted connections export (`.rzcat`) when the user opts in at export time: the passwords then travel only inside its AES-256-GCM body, sealed with their passphrase, and are stored again only in SecretStorage when the receiver opts in at import. Off by default; never in a plain JSON export.
 3. **Every statement goes through the guarded connection** (`packages/core/src/guard.ts`): one policy check and one audit entry. Never call a driver's `execute` from UI code on an unguarded connection.
 4. **Do not claim support you have not tested.** A capability or engine is documented as supported only with a test against a real engine; otherwise say "not tested". Keep `docs/release/v1-checklist.md` and its Spanish counterpart honest.
 5. **Never publish without the owner's explicit confirmation.** Pushing a `v*` tag is publishing: the `marketplace` environment no longer asks for approval, so the tag itself sends the VSIX to the Marketplace. Do not create or push a tag, run the release workflow or publish anywhere (Marketplace, Open VSX) unless the owner asked for that release in this conversation. Deploying the docs site happens only from `main` through `pages.yml`.

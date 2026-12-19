@@ -3,7 +3,8 @@ import { parseProfile, type ConnectionProfile } from "@rizomadb/core";
 
 /**
  * A connection catalog sealed with a passphrase, to move connections between machines or teammates through any channel.
- * It holds profiles only: secrets live in the secret store and are never in it, so the receiver is asked for them on first connect.
+ * By default it holds profiles only and the receiver is asked for passwords on first connect. When the user opts in, the saved
+ * passwords travel inside the same encrypted body (never beside it), keyed by connection id and limited to that profile's `secretKeys`.
  * scrypt derives the key; AES-256-GCM authenticates the content, so a wrong passphrase or a tampered file is rejected, never half-read.
  */
 export const SEALED_FORMAT = "rizomadb-sealed-catalog";
@@ -14,15 +15,32 @@ export class SealedCatalogError extends Error { constructor(readonly code: "not-
 
 const key = (pass: string, salt: Buffer, kdf: { N: number; r: number; p: number }) => scryptSync(pass, salt, 32, { ...kdf, maxmem: 128 * kdf.N * kdf.r * 2 });
 
-export function seal(profiles: ConnectionProfile[], passphrase: string): string {
+/** Secret values per connection id, then per secret key. */
+export type SealedSecrets = Record<string, Record<string, string>>;
+export interface Unsealed { connections: ConnectionProfile[]; secrets: SealedSecrets }
+
+export function seal(profiles: ConnectionProfile[], passphrase: string, secrets?: SealedSecrets): string {
   if (passphrase.length < MIN_PASSPHRASE) throw new SealedCatalogError("weak-passphrase");
   const salt = randomBytes(16), iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key(passphrase, salt, KDF), iv);
-  const body = Buffer.concat([c.update(JSON.stringify({ version: 1, connections: profiles }), "utf8"), c.final()]);
+  const body = Buffer.concat([c.update(JSON.stringify({ version: 1, connections: profiles, ...(secrets && Object.keys(secrets).length ? { secrets: onlyDeclared(profiles, secrets) } : {}) }), "utf8"), c.final()]);
   return `${JSON.stringify({ format: SEALED_FORMAT, v: 1, kdf: { ...KDF, salt: salt.toString("base64") }, iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: body.toString("base64") }, null, 1)}\n`;
 }
 
-export function unseal(text: string, passphrase: string): ConnectionProfile[] {
+/** Keeps only string values of keys each profile declares as secret, so nothing else can ride in the secrets section. */
+function onlyDeclared(profiles: ConnectionProfile[], secrets: unknown): SealedSecrets {
+  const out: SealedSecrets = {};
+  if (!secrets || typeof secrets !== "object" || Array.isArray(secrets)) return out;
+  for (const p of profiles) {
+    const s = (secrets as Record<string, unknown>)[p.id];
+    if (!s || typeof s !== "object" || Array.isArray(s)) continue;
+    const kept = Object.fromEntries(p.secretKeys.flatMap((k) => { const v = (s as Record<string, unknown>)[k]; return typeof v === "string" && v.length <= 65_536 ? [[k, v]] : []; }));
+    if (Object.keys(kept).length) out[p.id] = kept;
+  }
+  return out;
+}
+
+export function unseal(text: string, passphrase: string): Unsealed {
   let f: { format?: unknown; v?: unknown; kdf?: { N?: unknown; r?: unknown; p?: unknown; salt?: unknown }; iv?: unknown; tag?: unknown; data?: unknown };
   try { f = JSON.parse(text); } catch { throw new SealedCatalogError("not-sealed"); }
   const k = f?.kdf;
@@ -37,8 +55,9 @@ export function unseal(text: string, passphrase: string): ConnectionProfile[] {
     plain = Buffer.concat([d.update(Buffer.from(f.data, "base64")), d.final()]).toString("utf8");
   } catch { throw new SealedCatalogError("wrong-passphrase"); }
   try {
-    const list = (JSON.parse(plain) as { connections?: unknown[] }).connections;
-    if (!Array.isArray(list)) throw new Error("no list");
-    return list.map((x) => parseProfile(x));
+    const body = JSON.parse(plain) as { connections?: unknown[]; secrets?: unknown };
+    if (!Array.isArray(body.connections)) throw new Error("no list");
+    const connections = body.connections.map((x) => parseProfile(x));
+    return { connections, secrets: onlyDeclared(connections, body.secrets) };
   } catch { throw new SealedCatalogError("invalid"); }
 }

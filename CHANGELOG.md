@@ -14,7 +14,8 @@ All notable changes are listed here, newest first. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
-- **Export Connections…** lets you choose which connections to export and adds a **plain JSON** format (the team catalog format) beside the passphrase-encrypted `.rzcat`. **Import Exported Connections…** reads both and, when connections already exist, lets you skip them, replace yours (keeping your passwords) or import copies. Both are now in the `…` menu of the Connections view, and the import is also offered in **Import Connections From Other Tools…**. Passwords are still never exported, and plain-text secret values in an imported file are dropped.
+- **Export Connections…** in the encrypted format can now include the saved passwords, if you choose to (off by default, with a warning). They travel only inside the encrypted body; on import you choose whether to store them in secure storage. Plain JSON exports never include passwords.
+- **Export Connections…** lets you choose which connections to export and adds a **plain JSON** format (the team catalog format) beside the passphrase-encrypted `.rzcat`. **Import Exported Connections…** reads both and, when connections already exist, lets you skip them, replace yours (keeping your passwords) or import copies. Both are now in the `…` menu of the Connections view, and the import is also offered in **Import Connections From Other Tools…**. Plain-text secret values in an imported file are dropped.
 
 ### Fixed
 - Connecting failed with “this.worker.channel?.unref is not a function” in editors whose extension host runs on Bun instead of Node (for example Antigravity). Every engine was affected, since each connection runs in a driver worker.

@@ -47,7 +47,7 @@ describe("connection transfer", () => {
   it("replaces in place under the saved id, but never a shared connection", () => {
     const existing = [prof("a", "Orders"), prof("shared", "Team DB")];
     const plan = planImport([prof("other-id", "Orders", "db.internal", { environment: "qa" }), prof("shared", "Team DB")], existing, "replace", opts);
-    expect(plan.replace).toEqual([{ ...prof("other-id", "Orders", "db.internal", { environment: "qa" }), id: "a" }]);
+    expect(plan.replace).toEqual([{ ...prof("other-id", "Orders", "db.internal", { environment: "qa" }), id: "a", sourceId: "other-id" }]);
     expect(plan.add).toEqual([]); expect(plan.skipped).toBe(1);
   });
   it("imports duplicates as copies with a fresh id and a free name", () => {
@@ -56,5 +56,6 @@ describe("connection transfer", () => {
     expect(plan.add).toHaveLength(1);
     expect(plan.add[0]!.id).not.toBe("a");
     expect(plan.add[0]!.name).toBe("Orders (copy) 2");
+    expect(plan.add[0]!.sourceId).toBe("a");
   });
 });
