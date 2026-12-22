@@ -21,7 +21,7 @@
     "@rizomadb/driver-mssql": "workspace:*",
     "@rizomadb/driver-oracle": "workspace:*",
     "pg": "8.23.1",
-    "mysql2": "3.24.6",
+    "mysql2": "3.25.0",
     "tedious": "20.4.4",
     "oracledb": "26.0.0",
     "@rizomadb/driver-mongodb": "workspace:*",
